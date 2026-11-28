@@ -101,7 +101,7 @@ Pre-release builds are available on the [Releases page](../../releases). Current
 
 Choose the Windows x64 download that suits you under **Assets**:
 
-- **Installer** — `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe`. Install for your Windows user without administrator access and launch the app from Start.
+- **Installer** — `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe`. Install for your Windows user without administrator access. Select **Finish** to launch the app, or uncheck **Launch Matroska Batch Flow** to open it later from Start.
 - **Standalone (no installer)** — `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip`. Extract the whole ZIP and run `MatroskaBatchFlow.exe`. Settings stay in your Windows user profile, not in the extracted folder.
 
 For installed copies, a newer installer offers **Update** and the same version offers **Reinstall**. Both use the existing program folder and leave local app data alone. In-place downgrades are not supported.
