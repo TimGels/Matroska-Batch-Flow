@@ -21,6 +21,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 DisableProgramGroupPage=yes
+SetupIconFile=MatroskaBatchFlow.ico
+WizardSmallImageFile=WizardSmall.bmp
+WizardImageAlphaFormat=defined
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2
 SolidCompression=yes
@@ -33,7 +36,14 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"
 Name: "{app}\Uninstall {#AppName}"; Filename: "{uninstallexe}"; Parameters: "/SILENT {#ConfirmSwitch}"
 
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "Launch {#AppName}"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+
 [Messages]
+FinishedHeadingLabel=Installation complete
+FinishedLabel=[name] is ready to use.
+FinishedLabelNoIcons=[name] is ready to use.
+ClickFinish=
 ConfirmUninstall=Uninstall %1 and keep local app data?%n%nTo choose whether to delete local app data, uninstall from Windows Settings instead.
 
 [Code]
