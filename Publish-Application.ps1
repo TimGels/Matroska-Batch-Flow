@@ -6,6 +6,8 @@
     Builds the application in various configurations for different distribution methods:
     - SingleFile: Self-contained single executable (unpackaged, WinUI3)
     - MultiFile: Multi-file deployment (unpackaged, WinUI3)
+    - Standalone: Self-contained Windows release ZIP (no installer)
+    - Installer: Per-user Windows installer (self-contained, unpackaged WinUI3; requires Inno Setup 6.3+)
     - Store: MSIX package for Microsoft Store submission
     - SelfSigned: MSIX package with self-signed certificate for sideloading
     - SkiaDesktopWin: Skia Desktop single-file for Windows (Experimental)
@@ -14,7 +16,7 @@
     - SkiaDesktopLinuxMulti: Skia Desktop multi-file for Linux (Experimental)
 
 .PARAMETER BuildType
-    The type of build to create. Valid values: SingleFile, MultiFile, Store, SelfSigned, SkiaDesktopWin, SkiaDesktopLinux, SkiaDesktopWinMulti, SkiaDesktopLinuxMulti
+    The type of build to create. Valid values: SingleFile, MultiFile, Standalone, Installer, Store, SelfSigned, SkiaDesktopWin, SkiaDesktopLinux, SkiaDesktopWinMulti, SkiaDesktopLinuxMulti
 
 .PARAMETER Configuration
     Build configuration. Valid values: Debug, Release (default: Release)
@@ -43,6 +45,14 @@
     .\Publish-Application.ps1 -BuildType MultiFile -Clean
     Cleans and builds a Release multi-file deployment
 
+.EXAMPLE
+    .\Publish-Application.ps1 -BuildType Installer
+    Builds MatroskaBatchFlow-<version>-Windows-x64-Setup.exe in artifacts\installer
+
+.EXAMPLE
+    .\Publish-Application.ps1 -BuildType Standalone
+    Builds MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip in artifacts\standalone
+
 .NOTES
     Author: Tim Gels
     Designed for the Matroska Batch Flow CI/CD pipelines and local development
@@ -51,7 +61,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('SingleFile', 'MultiFile', 'Store', 'SelfSigned', 'SkiaDesktopWin', 'SkiaDesktopLinux', 'SkiaDesktopWinMulti', 'SkiaDesktopLinuxMulti')]
+    [ValidateSet('SingleFile', 'MultiFile', 'Standalone', 'Installer', 'Store', 'SelfSigned', 'SkiaDesktopWin', 'SkiaDesktopLinux', 'SkiaDesktopWinMulti', 'SkiaDesktopLinuxMulti')]
     [string]$BuildType,
 
     [Parameter(Mandatory = $false)]
@@ -141,6 +151,20 @@ $BuildConfigs = @{
         OutputPattern     = 'MatroskaBatchFlow.exe'
         OutputDescription = 'Multi-file application with separate dependencies'
         DefaultOutputPath = 'src\MatroskaBatchFlow.Uno\bin\publish\win-{Platform}-multifile'
+    }
+    Standalone            = @{
+        DisplayName       = 'Windows Standalone ZIP (No Installer)'
+        TargetFramework   = $FRAMEWORK_WINAPPSDK
+        AssetSuffix       = 'Standalone.zip'
+        OutputDescription = 'Extract the ZIP and run MatroskaBatchFlow.exe'
+        DefaultOutputPath = 'artifacts\standalone'
+    }
+    Installer             = @{
+        DisplayName       = 'Windows Installer (Unpackaged)'
+        TargetFramework   = $FRAMEWORK_WINAPPSDK
+        AssetSuffix       = 'Setup.exe'
+        OutputDescription = 'Per-user Windows installer ready for distribution'
+        DefaultOutputPath = 'artifacts\installer'
     }
     Store                 = @{
         DisplayName       = 'Microsoft Store MSIX Package'
@@ -466,12 +490,12 @@ function Remove-DebugSymbols {
         return
     }
     
-    $pdbFiles = Get-ChildItem -Path $OutputPath -Filter "*.pdb" -Recurse -ErrorAction SilentlyContinue
+    $pdbFiles = Get-ChildItem -LiteralPath $OutputPath -Filter "*.pdb" -File -Recurse
     
     if ($pdbFiles) {
         Write-Host ""
         Write-StatusMessage "Removing debug symbol files..." -Type Info
-        $pdbFiles | Remove-Item -Force -ErrorAction SilentlyContinue
+        $pdbFiles | Remove-Item -Force
         Write-Host ""
     }
 }
@@ -533,6 +557,85 @@ function Invoke-DotNetBuildStep {
     Write-StatusMessage "$StepName completed" -Type Success
 }
 
+function Get-InnoSetupCompiler {
+    $compiler = (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    foreach ($major in 7, 6) {
+        if ($compiler) {
+            break
+        }
+        $compiler = @(
+            "$env:LOCALAPPDATA\Programs\Inno Setup $major\ISCC.exe"
+            "$env:ProgramFiles\Inno Setup $major\ISCC.exe"
+            "${env:ProgramFiles(x86)}\Inno Setup $major\ISCC.exe"
+        ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    }
+    if (-not $compiler) {
+        throw 'Installer builds require Inno Setup 6.3 or later. Install it or add ISCC.exe to PATH.'
+    }
+    return $compiler
+}
+
+function New-WindowsReleaseAsset {
+    param([string]$Destination, [string]$AssetSuffix)
+
+    if ($BuildType -eq 'Installer') {
+        $compiler = Get-InnoSetupCompiler
+    }
+
+    # Package only this invocation's files, never leftovers from another version or publish mode.
+    $stage = [IO.Directory]::CreateTempSubdirectory('MatroskaBatchFlow-publish-')
+    try {
+        $publishArgs = @(
+            'publish', $ProjectPath, '-c', $Configuration, '-f', $FRAMEWORK_WINAPPSDK,
+            '-r', "win-$Platform", "-p:PublishProfile=win-$Platform", '--self-contained', 'true', '-p:WindowsPackageType=None',
+            '-p:WindowsAppSDKSelfContained=true', '-p:PublishSingleFile=false', '-o', $stage.FullName
+        ) + $DOTNET_COMMON_ARGS
+        if ($SkipRestore) {
+            $publishArgs += '--no-restore'
+        }
+        Invoke-DotNetBuildStep -StepName 'Publishing self-contained Windows application' -Arguments $publishArgs
+
+        $exe = Get-Item -LiteralPath (Join-Path $stage.FullName 'MatroskaBatchFlow.exe')
+        $version = $exe.VersionInfo.ProductVersion.Split('+')[0]
+        $destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
+        $assetName = "MatroskaBatchFlow-$version-Windows-$($Platform.ToLowerInvariant())-$AssetSuffix"
+        $assetPath = Join-Path $destinationPath $assetName
+        if ($BuildType -eq 'Installer') {
+            Write-StatusMessage 'Compiling Windows installer...' -Type Info
+            $baseName = [IO.Path]::GetFileNameWithoutExtension($assetName)
+            & $compiler '/Qp' "/DPublishDir=$($stage.FullName)" "/DAppVersion=$version" "/O$destinationPath" "/F$baseName" (Join-Path $PSScriptRoot 'installer\MatroskaBatchFlow.iss') | Out-Host
+            if ($LASTEXITCODE -ne 0) {
+                throw "Inno Setup compiler failed with exit code $LASTEXITCODE."
+            }
+        }
+        else {
+            Write-StatusMessage 'Creating standalone ZIP...' -Type Info
+            Remove-DebugSymbols -OutputPath $stage.FullName
+            $linuxLibrary = Join-Path $stage.FullName 'Binaries\libmediainfo.so'
+            if (Test-Path -LiteralPath $linuxLibrary -PathType Leaf) {
+                Remove-Item -LiteralPath $linuxLibrary
+            }
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE') -Destination $stage.FullName
+            [void][IO.Directory]::CreateDirectory($destinationPath)
+            $tempZip = Join-Path $destinationPath ([IO.Path]::GetRandomFileName())
+            try {
+                [IO.Compression.ZipFile]::CreateFromDirectory($stage.FullName, $tempZip)
+                [IO.File]::Move($tempZip, $assetPath, $true)
+            }
+            finally {
+                [IO.File]::Delete($tempZip)
+            }
+        }
+        if (-not (Test-Path -LiteralPath $assetPath -PathType Leaf)) {
+            throw "Release asset was not created: $assetPath"
+        }
+        return $assetName
+    }
+    finally {
+        $stage.Delete($true)
+    }
+}
+
 # ═══════════════════════════════════════════════════════════════
 # Main Execution
 # ═══════════════════════════════════════════════════════════════
@@ -564,7 +667,7 @@ try {
     }
     
     # Restore packages unless skipped
-    if (-not $SkipRestore) {
+    if (-not $SkipRestore -and -not $config.AssetSuffix) {
         $restoreArgs = @('restore', $ProjectPath) + $DOTNET_COMMON_ARGS
         Invoke-DotNetBuildStep -StepName 'Restoring NuGet packages' -Arguments $restoreArgs
     }
@@ -572,8 +675,14 @@ try {
     # Build based on type
     $success = $false
     $outputLocation = $null
+    $outputPattern = $config.OutputPattern
     
-    if ($config.UsePublish) {
+    if ($config.AssetSuffix) {
+        $outputLocation = Resolve-BuildOutputPath -Config $config -Platform $Platform -CustomOutputPath $OutputPath
+        $outputPattern = New-WindowsReleaseAsset -Destination $outputLocation -AssetSuffix $config.AssetSuffix
+        $success = $true
+    }
+    elseif ($config.UsePublish) {
         # Publish-based builds (SingleFile, MultiFile)
         Write-StatusMessage "Publishing application..." -Type Info
         
@@ -636,7 +745,7 @@ try {
     Write-BuildResult `
         -Success:$success `
         -OutputLocation $outputLocation `
-        -OutputPattern $config.OutputPattern `
+        -OutputPattern $outputPattern `
         -Description $config.OutputDescription `
         -BuildType $BuildType
     
