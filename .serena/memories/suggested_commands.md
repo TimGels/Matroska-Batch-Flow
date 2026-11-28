@@ -54,6 +54,17 @@ The application has several launch profiles defined in `launchSettings.json`:
 
 ## Publishing
 
+### Build the unpackaged Windows release assets
+
+```powershell
+.\Publish-Application.ps1 -BuildType Installer
+.\Publish-Application.ps1 -BuildType Standalone
+```
+
+Use PowerShell 7.3+ on Windows. Both modes use a fresh self-contained x64 publish; only `Installer` needs Inno Setup 6.3+. Each release's `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe` and `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip` go to `artifacts\installer` and `artifacts\standalone` respectively, unless `-OutputPath` is provided. Keep the existing loose-folder and Store/MSIX modes separate.
+
+Run `.\tests\installer\Test-UpgradeModes.ps1` to exercise the Windows setup paths using disposable per-user registrations and small payloads. Pass `-Compiler` if `ISCC.exe` is not on PATH. Only the unpackaged installer's registered version determines Update, Reinstall, or downgrade refusal. A standalone executable is not an installation record.
+
 ### Publish Desktop Application
 ```powershell
 dotnet publish src/MatroskaBatchFlow.Uno/MatroskaBatchFlow.Uno.csproj /property:TargetFramework=net10.0-desktop

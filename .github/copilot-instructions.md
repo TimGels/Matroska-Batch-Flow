@@ -3,7 +3,7 @@
 > **Audience**: These instructions are for AI coding assistants, not for human developers.  
 > **Human developers**: See [README.md](../README.md) for setup and contribution guidelines.
 
-> **Last Updated**: 2026-11-26
+> **Last Updated**: 2026-11-28
 > **Next Review**: When architecture changes, new patterns are introduced, or build commands change
 > 
 > **Maintenance**: When making significant code changes, update this file and Serena memories to keep them in sync with the codebase.
@@ -61,9 +61,13 @@ dotnet test --filter "FullyQualifiedName~BatchConfigurationTests"
 # Use the Publish-Application.ps1 script for various distribution modes
 .\Publish-Application.ps1 -BuildType SingleFile    # Self-contained single executable
 .\Publish-Application.ps1 -BuildType MultiFile     # Multi-file deployment
+.\Publish-Application.ps1 -BuildType Standalone    # Windows release ZIP in artifacts\standalone
+.\Publish-Application.ps1 -BuildType Installer     # Per-user x64 Inno Setup EXE in artifacts\installer
 .\Publish-Application.ps1 -BuildType Store         # MSIX for Microsoft Store
 .\Publish-Application.ps1 -BuildType SelfSigned    # MSIX with self-signed certificate
 ```
+
+Test Windows installer version handling with `.\tests\installer\Test-UpgradeModes.ps1` (optional `-Compiler` path to ISCC.exe). Update and Reinstall are based on the unpackaged installer's per-user registration; older installers with the version guard must refuse downgrades even when run silently.
 
 ## Architecture Overview
 

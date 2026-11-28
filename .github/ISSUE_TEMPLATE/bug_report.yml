@@ -72,7 +72,8 @@ body:
       description: How did you install Matroska Batch Flow?
       options:
         - Microsoft Store
-        - Portable Executable
+        - Windows installer (Setup.exe)
+        - Standalone (no installer)
         - Sideloading (MSIX)
         - Build from source (Please specify commit hash in "Additional information")
         - Other (Please specify in "Additional information")
