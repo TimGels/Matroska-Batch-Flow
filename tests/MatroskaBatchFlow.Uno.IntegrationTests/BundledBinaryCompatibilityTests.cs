@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using MatroskaBatchFlow.Core.Builders.MkvPropeditArguments;
 using MatroskaBatchFlow.Core.Enums;
 using MatroskaBatchFlow.Core.Models;
@@ -13,6 +14,8 @@ namespace MatroskaBatchFlow.Uno.IntegrationTests;
 [Collection("Integration")]
 public class BundledMediaInfoCompatibilityTests
 {
+    private static IntPtr _bundledMediaInfoLibraryHandle;
+
     // Both fixtures hold the same metadata; the FFmpeg and mkvmerge versions differ in header layout.
     public static TheoryData<string> FixtureFileNames =>
     [
@@ -63,6 +66,17 @@ public class BundledMediaInfoCompatibilityTests
 
     internal static FileScanner CreateScanner()
     {
+        if (_bundledMediaInfoLibraryHandle == IntPtr.Zero)
+        {
+            var libraryFileName = OperatingSystem.IsWindows()
+                ? "MediaInfo.dll"
+                : OperatingSystem.IsLinux()
+                    ? "libmediainfo.so"
+                    : throw new PlatformNotSupportedException("The repository bundles MediaInfo only for Windows and Linux.");
+            var libraryPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Binaries", libraryFileName));
+            _bundledMediaInfoLibraryHandle = NativeLibrary.Load(libraryPath);
+        }
+
         var optionsMonitor = Substitute.For<IOptionsMonitor<ScanOptions>>();
         optionsMonitor.CurrentValue.Returns(new ScanOptions());
 
