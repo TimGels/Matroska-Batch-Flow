@@ -67,7 +67,7 @@ dotnet test --filter "FullyQualifiedName~BatchConfigurationTests"
 .\Publish-Application.ps1 -BuildType SelfSigned    # MSIX with self-signed certificate
 ```
 
-Test Windows installer version handling with `.\tests\installer\Test-UpgradeModes.ps1` (optional `-Compiler` path to ISCC.exe). Update and Reinstall are based on the unpackaged installer's per-user registration; older installers with the version guard must refuse downgrades even when run silently.
+Update and Reinstall are based on the unpackaged installer's per-user registration; older installers with the version guard must refuse downgrades even when run silently.
 
 ## Architecture Overview
 
