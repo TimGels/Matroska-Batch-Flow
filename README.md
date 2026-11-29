@@ -99,14 +99,12 @@ Donations can be made as a one-time donation or a recurring sponsorship. Your su
 
 Pre-release builds are available on the [Releases page](../../releases). Currently, only Windows builds are available. Note that these are early builds and are expected to contain bugs or incomplete features.
 
-Choose the Windows x64 download that suits you under **Assets**:
+Choose the Windows download that suits you:
 
 - **Installer** — `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe`. Install for your Windows user without administrator access. Select **Finish** to launch the app, or uncheck **Launch Matroska Batch Flow** to open it later from Start.
 - **Standalone (no installer)** — `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip`. Extract the whole ZIP and run `MatroskaBatchFlow.exe`. Settings stay in your Windows user profile, not in the extracted folder.
 
 For installed copies, a newer installer offers **Update** and the same version offers **Reinstall**. Both use the existing program folder and leave local app data alone. In-place downgrades are not supported.
-
-Uninstalling from Windows Settings or the **Uninstall Matroska Batch Flow** shortcut opens the **Uninstall options** page. Leave **Also delete local app data** unchecked to keep your data, or check it to remove `%LOCALAPPDATA%\MatroskaBatchFlow`. Standalone copies share this folder; Microsoft Store app data and media outside it are unaffected. **Uninstall** proceeds directly to progress in the same window. **Cancel** makes no changes. Upgrades and silent uninstalls keep your data without asking.
 
 ## Development
 
@@ -189,7 +187,6 @@ dotnet build src/MatroskaBatchFlow.Uno/MatroskaBatchFlow.Uno.csproj -f net10.0-w
 # Skia Desktop (Experimental)
 dotnet build src/MatroskaBatchFlow.Uno/MatroskaBatchFlow.Uno.csproj -f net10.0-desktop
 ```
-
 
 ### Running
 
