@@ -2,6 +2,8 @@
 
 The compatibility tests scan both fixtures with bundled MediaInfo on Windows and Linux. They also edit a temporary copy of each fixture with bundled mkvpropedit on Windows. The tests are skipped on platforms without the respective bundled binary.
 
+For PRs that trigger the build and test workflow, the checks list shows three separate jobs: **Bundled MediaInfo compatibility (Linux)**, **Bundled MediaInfo compatibility (Windows)**, and **Bundled mkvpropedit compatibility (Windows)**. Each job runs two cases, one per fixture.
+
 Keep the fixtures as `None` items with `CopyToOutputDirectory` in the test project. Uno also copies `Content` items into a folder named after the project, which would collide with the extensionless test executable on Linux and macOS.
 
 `BundledBinaryCompatibility.Ffmpeg.mkv` contains half a second of black video, two generated tones, and two handwritten subtitle cues. Distinct names, languages, and flags make it possible to spot edits to the wrong track. The tests use the checked-in file directly, so CI does not need FFmpeg.
