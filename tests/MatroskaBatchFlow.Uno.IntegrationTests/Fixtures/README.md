@@ -2,6 +2,8 @@
 
 The compatibility tests scan both fixtures with bundled MediaInfo on Windows and Linux. They also edit a temporary copy of each fixture with bundled mkvpropedit on Windows. The tests are skipped on platforms without the respective bundled binary.
 
+Keep the fixtures as `None` items with `CopyToOutputDirectory` in the test project. Uno also copies `Content` items into a folder named after the project, which would collide with the extensionless test executable on Linux and macOS.
+
 `BundledBinaryCompatibility.Ffmpeg.mkv` contains half a second of black video, two generated tones, and two handwritten subtitle cues. Distinct names, languages, and flags make it possible to spot edits to the wrong track. The tests use the checked-in file directly, so CI does not need FFmpeg.
 
 To regenerate it with FFmpeg (tested with 6.1), run this PowerShell from this directory:
