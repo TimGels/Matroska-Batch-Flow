@@ -225,10 +225,11 @@
         <ProjectReference Include="..\MatroskaBatchFlow.Core\MatroskaBatchFlow.Core.csproj" />
     </ItemGroup>
     <ItemGroup>
-        <AppxManifest Include="Package.appxmanifest" Condition="'$(UapAppxPackageBuildMode)' != 'StoreUpload'">
+        <AppxManifest Update="Package.appxmanifest" Condition="'$(UapAppxPackageBuildMode)' != 'StoreUpload'">
             <SubType>Designer</SubType>
             <CopyToOutputDirectory></CopyToOutputDirectory>
         </AppxManifest>
+        <AppxManifest Remove="Package.appxmanifest" Condition="'$(UapAppxPackageBuildMode)' == 'StoreUpload'" />
         <AppxManifest Include="Package.Store.appxmanifest" Condition="'$(UapAppxPackageBuildMode)' == 'StoreUpload'">
             <SubType>Designer</SubType>
             <CopyToOutputDirectory></CopyToOutputDirectory>
