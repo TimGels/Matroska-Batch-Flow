@@ -44,6 +44,9 @@ dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests/MatroskaBatchFlow.C
 dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests/MatroskaBatchFlow.Uno.UnitTests.csproj
 dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests/MatroskaBatchFlow.Uno.IntegrationTests.csproj
 
+# Run the bundled MediaInfo compatibility test
+dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --filter-class "*BundledMediaInfoCompatibilityTests"
+
 # Run a specific test class
 dotnet test --filter-class "*BatchConfigurationTests"
 
@@ -187,6 +190,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 - **Builder pattern** for test data construction (e.g., `MediaInfoResultBuilder`)
 - Builders marked with `[ExcludeFromCodeCoverage]`
 - Test classes organized to mirror source structure
+- Bundled binary compatibility tests scan two [synthetic Matroska fixtures](../tests/MatroskaBatchFlow.Uno.IntegrationTests/Fixtures/README.md) on Windows and Linux. Both have one video, two audio, and two subtitle tracks with the same metadata. One is written by FFmpeg, the other by mkvmerge, which adds padding, chapters and IETF language elements like most users' files. Windows also uses the bundled `mkvpropedit.exe` to edit the title, video track, and second audio and subtitle tracks. Rescanning verifies the edits and that neighboring tracks keep their metadata.
 
 ### Settings and Configuration
 - `appsettings.json` for app configuration with DataAnnotations validation via `ConfigurationValidator`
