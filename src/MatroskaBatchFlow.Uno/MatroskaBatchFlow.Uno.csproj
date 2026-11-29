@@ -60,6 +60,16 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <AssemblyVersion>0.14.0.0</AssemblyVersion>
     </PropertyGroup>
+    <PropertyGroup Condition="'$(UapAppxPackageBuildMode)' == 'StoreUpload'">
+        <AppxPackageSigningEnabled>False</AppxPackageSigningEnabled>
+        <GenerateAppInstallerFile>False</GenerateAppInstallerFile>
+        <AppxPackageSigningTimestampDigestAlgorithm>SHA256</AppxPackageSigningTimestampDigestAlgorithm>
+        <AppxAutoIncrementPackageRevision>True</AppxAutoIncrementPackageRevision>
+        <AppxSymbolPackageEnabled>False</AppxSymbolPackageEnabled>
+        <GenerateTestArtifacts>False</GenerateTestArtifacts>
+        <AppxBundle>Never</AppxBundle>
+        <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
+    </PropertyGroup>
     <ItemGroup>
         <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" />
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
@@ -215,7 +225,12 @@
         <ProjectReference Include="..\MatroskaBatchFlow.Core\MatroskaBatchFlow.Core.csproj" />
     </ItemGroup>
     <ItemGroup>
-        <AppxManifest Update="Package.appxmanifest">
+        <AppxManifest Include="Package.appxmanifest" Condition="'$(UapAppxPackageBuildMode)' != 'StoreUpload'">
+            <SubType>Designer</SubType>
+            <CopyToOutputDirectory></CopyToOutputDirectory>
+        </AppxManifest>
+        <AppxManifest Include="Package.Store.appxmanifest" Condition="'$(UapAppxPackageBuildMode)' == 'StoreUpload'">
+            <SubType>Designer</SubType>
             <CopyToOutputDirectory></CopyToOutputDirectory>
         </AppxManifest>
     </ItemGroup>
