@@ -23,9 +23,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Fixtures\BundledBinaryCompatibility*.mkv">
+    <!-- Uno copies Content into a project-named folder, which collides with the Unix apphost. -->
+    <None Update="Fixtures\BundledBinaryCompatibility*.mkv">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
