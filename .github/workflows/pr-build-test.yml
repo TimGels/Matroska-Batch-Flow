@@ -122,11 +122,6 @@ jobs:
     - name: Run Uno unit tests
       run: dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests/MatroskaBatchFlow.Uno.UnitTests.csproj --configuration Release --verbosity normal --report-xunit-trx --report-xunit-trx-filename uno-tests.trx --coverlet --coverlet-output-format cobertura
 
-    # global.json selects Microsoft.Testing.Platform. xUnit v3 provides --filter-class,
-    # and --minimum-expected-tests is a Microsoft.Testing.Platform option.
-    - name: Verify bundled binary compatibility
-      run: dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --configuration Release --filter-class "*CompatibilityTests" --minimum-expected-tests 4
-
     - name: Run Uno integration tests
       run: dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests/MatroskaBatchFlow.Uno.IntegrationTests.csproj --configuration Release --verbosity normal --report-xunit-trx --report-xunit-trx-filename integration-tests.trx --coverlet --coverlet-output-format cobertura
 
@@ -145,6 +140,29 @@ jobs:
         name: coverage-reports
         path: '**/TestResults/**/coverage.cobertura*.xml'
         retention-days: 7
+
+  bundled-compatibility-windows:
+    name: Bundled ${{ matrix.tool.name }} compatibility (Windows)
+    needs: changes
+    if: needs.changes.outputs.src == 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        tool:
+          - name: MediaInfo
+            test-class: BundledMediaInfoCompatibilityTests
+          - name: mkvpropedit
+            test-class: BundledMkvPropeditCompatibilityTests
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+    # global.json selects Microsoft.Testing.Platform. xUnit v3 provides --filter-class,
+    # and --minimum-expected-tests is a Microsoft.Testing.Platform option.
+    - name: Test bundled Windows ${{ matrix.tool.name }}
+      run: dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --configuration Release --filter-class "*${{ matrix.tool.test-class }}" --minimum-expected-tests 2
 
   bundled-mediainfo-linux:
     name: Bundled MediaInfo compatibility (Linux)
