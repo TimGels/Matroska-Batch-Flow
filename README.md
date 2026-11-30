@@ -105,8 +105,8 @@ Matroska Batch Flow is still in pre-release and is available for Windows from bo
 
 For a direct download, [GitHub Releases](../../releases) offers two options:
 
-- **Installer** — `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe`. Install for your Windows user without administrator access. Select **Finish** to launch the app, or uncheck **Launch Matroska Batch Flow** to open it later from Start.
-- **Standalone (no installer)** — `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip`. Extract the whole ZIP and run `MatroskaBatchFlow.exe`. Settings stay in your Windows user profile, not in the extracted folder.
+- **Installer:** `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe`. Install for your Windows user without administrator access. Select **Finish** to launch the app, or uncheck **Launch Matroska Batch Flow** to open it later from Start.
+- **Standalone (no installer):** `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip`. Extract the whole ZIP and run `MatroskaBatchFlow.exe`. Settings stay in your Windows user profile, not in the extracted folder.
 
 For copies installed with the GitHub installer, a newer installer offers **Update** and the same version offers **Reinstall**. Both use the existing program folder and leave local app data alone. In-place downgrades are not supported.
 
@@ -262,11 +262,11 @@ This section may change as tools and practices evolve.
 
 This project relies on the following tools:
 
-- **[MediaInfo](https://mediaarea.net/en/MediaInfo)** — Media file analysis library
-- **[MKVToolNix](https://mkvtoolnix.download/)** — Matroska tools including `mkvpropedit`
-- **[Uno Platform](https://platform.uno/)** — Open-source .NET platform for building cross-platform applications
-- **[Windows App SDK](https://learn.microsoft.com/windows/apps/windows-app-sdk/)** — Modern Windows development platform
+- **[MediaInfo](https://mediaarea.net/en/MediaInfo):** Media file analysis library
+- **[MKVToolNix](https://mkvtoolnix.download/):** Matroska tools including `mkvpropedit`
+- **[Uno Platform](https://platform.uno/):** Open-source .NET platform for building cross-platform applications
+- **[Windows App SDK](https://learn.microsoft.com/windows/apps/windows-app-sdk/):** Modern Windows development platform
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0** — see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **GNU General Public License v3.0**. See the [LICENSE](LICENSE) file for details.
