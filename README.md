@@ -97,14 +97,18 @@ Donations can be made as a one-time donation or a recurring sponsorship. Your su
 
 ## Download
 
-Pre-release builds are available on the [Releases page](../../releases). Currently, only Windows builds are available. Note that these are early builds and are expected to contain bugs or incomplete features.
+Matroska Batch Flow is still in pre-release and is available for Windows from both the Microsoft Store and GitHub Releases.
 
-Choose the Windows download that suits you:
+<a href="https://apps.microsoft.com/detail/9N7D1LQR2WP2">
+  <img src="https://get.microsoft.com/images/en-us%20dark.svg" width="180" alt="Get Matroska Batch Flow from the Microsoft Store">
+</a>
+
+For a direct download, [GitHub Releases](../../releases) offers two options:
 
 - **Installer** — `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe`. Install for your Windows user without administrator access. Select **Finish** to launch the app, or uncheck **Launch Matroska Batch Flow** to open it later from Start.
 - **Standalone (no installer)** — `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip`. Extract the whole ZIP and run `MatroskaBatchFlow.exe`. Settings stay in your Windows user profile, not in the extracted folder.
 
-For installed copies, a newer installer offers **Update** and the same version offers **Reinstall**. Both use the existing program folder and leave local app data alone. In-place downgrades are not supported.
+For copies installed with the GitHub installer, a newer installer offers **Update** and the same version offers **Reinstall**. Both use the existing program folder and leave local app data alone. In-place downgrades are not supported.
 
 ## Development
 
