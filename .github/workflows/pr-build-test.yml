@@ -184,7 +184,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Skipped tests do not count toward the minimum. macOS skips the tests that read files with MediaInfo,
+        # which the repository bundles only for Windows and Linux.
+        include:
+          - os: ubuntu-latest
+            core-tests: 25
+          - os: macos-latest
+            core-tests: 13
     runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v6
@@ -193,9 +199,9 @@ jobs:
         dotnet-version: ${{ env.DOTNET_VERSION }}
     # Windows already runs these in the full test suites. On Unix restore the multi-target projects,
     # but execute only the tests whose behavior depends on the OS, using the runner's native filesystem.
-    # Tests that need a Windows-only feature, such as the System attribute, are skipped and not counted.
+    # Tests that need a Windows-only feature, such as the System attribute, are skipped too.
     - name: Core unit tests
-      run: dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --configuration Release --filter-trait "Category=PlatformSpecific" --minimum-expected-tests 8
+      run: dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --configuration Release --filter-trait "Category=PlatformSpecific" --minimum-expected-tests ${{ matrix.core-tests }}
     - name: Uno unit tests
       run: dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests --configuration Release -p:EnableWindowsTargeting=true --filter-trait "Category=PlatformSpecific" --minimum-expected-tests 7
     - name: History process tests

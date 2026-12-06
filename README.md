@@ -236,7 +236,8 @@ process run natively on the host OS. These checks cover local filesystems, not n
 
 **Testing platform-specific behavior.** Some unit tests depend on the operating system, for example
 because they read real hidden files and folders. They have the `Category=PlatformSpecific` trait, and CI
-runs them on Linux and macOS as well as Windows. Run them with:
+runs them on Linux and macOS as well as Windows. Tests that read files with MediaInfo are skipped on
+macOS, because the repository bundles MediaInfo only for Windows and Linux. Run them with:
 
 ```shell
 dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --filter-trait "Category=PlatformSpecific"
