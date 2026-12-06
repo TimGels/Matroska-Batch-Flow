@@ -666,9 +666,13 @@ try {
         Invoke-DotNetBuildStep -StepName 'Cleaning previous build outputs' -Arguments $cleanArgs
     }
     
-    # Restore packages unless skipped
+    # Restore packages unless skipped. MSBuild-based builds don't restore themselves, so restore for the same
+    # configuration and platform: a Debug restore enables Uno's DevServer, which fails Release builds with UNOB0019.
     if (-not $SkipRestore -and -not $config.AssetSuffix) {
-        $restoreArgs = @('restore', $ProjectPath) + $DOTNET_COMMON_ARGS
+        $restoreArgs = @('restore', $ProjectPath, "-p:Configuration=$Configuration") + $DOTNET_COMMON_ARGS
+        if ($config.UseMSBuild) {
+            $restoreArgs += "-p:Platform=$Platform"
+        }
         Invoke-DotNetBuildStep -StepName 'Restoring NuGet packages' -Arguments $restoreArgs
     }
     
@@ -731,14 +735,18 @@ try {
             $msbuildArgs += "/p:$($prop.Key)=$($prop.Value)"
         }
         
+        $packageDir = $null
         if ($OutputPath) {
-            $msbuildArgs += "/p:AppxPackageDir=`"$OutputPath\`""
+            # MSBuild resolves a relative AppxPackageDir against the project folder, so pass a full path. Arguments are
+            # passed one by one, so quotes would become part of the path.
+            $packageDir = Join-Path $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath) ''
+            $msbuildArgs += "/p:AppxPackageDir=$packageDir"
         }
         
         $success = Invoke-DotNetCommand -Arguments $msbuildArgs -OperationName 'Build'
         
         # Determine output location
-        $outputLocation = Resolve-BuildOutputPath -Config $config -Platform $Platform -Configuration $Configuration -Framework $TargetFramework -CustomOutputPath $OutputPath
+        $outputLocation = Resolve-BuildOutputPath -Config $config -Platform $Platform -Configuration $Configuration -Framework $TargetFramework -CustomOutputPath $packageDir
     }
     
     # Display results
