@@ -11,7 +11,7 @@ public enum UnsupportedFormatKind
     MissingExtension,
 
     /// <summary>
-    /// The file extension is not .mkv. <see cref="UnsupportedFormatIssue.Detail"/> holds the extension.
+    /// The file extension is not one of the <see cref="SupportedFormat.Extensions"/>. <see cref="UnsupportedFormatIssue.Detail"/> holds the extension.
     /// </summary>
     WrongExtension,
 
@@ -21,7 +21,7 @@ public enum UnsupportedFormatKind
     UnknownContainer,
 
     /// <summary>
-    /// The container is not Matroska. <see cref="UnsupportedFormatIssue.Detail"/> holds the detected container.
+    /// The container is not one of the <see cref="SupportedFormat.Containers"/>. <see cref="UnsupportedFormatIssue.Detail"/> holds the detected container.
     /// </summary>
     WrongContainer
 }
@@ -39,10 +39,19 @@ public sealed record UnsupportedFormatIssue(UnsupportedFormatKind Kind, string? 
     /// <exception cref="ArgumentOutOfRangeException"><see cref="Kind"/> is not a defined value.</exception>
     public string Diagnostic => Kind switch
     {
-        UnsupportedFormatKind.MissingExtension => "Missing .mkv extension.",
-        UnsupportedFormatKind.WrongExtension => $"Unsupported extension: {Detail}. Expected .mkv.",
+        UnsupportedFormatKind.MissingExtension => $"Missing file extension. Expected {ListOf(SupportedFormat.Extensions)}.",
+        UnsupportedFormatKind.WrongExtension => $"Unsupported extension: {Detail}. Expected {ListOf(SupportedFormat.Extensions)}.",
         UnsupportedFormatKind.UnknownContainer => "The scan could not identify the container format.",
-        UnsupportedFormatKind.WrongContainer => $"Detected container: {Detail}. Expected Matroska.",
+        UnsupportedFormatKind.WrongContainer => $"Detected container: {Detail}. Expected {ListOf(SupportedFormat.Containers)}.",
         _ => throw new ArgumentOutOfRangeException(nameof(Kind))
     };
+
+    /// <summary>
+    /// Joins values into an English list, such as ".mkv", ".mkv or .mka" or ".mkv, .mka or .mks".
+    /// </summary>
+    /// <param name="values">The values to list.</param>
+    /// <returns>The values separated by commas, with "or" before the last one.</returns>
+    private static string ListOf(IReadOnlyList<string> values) => values.Count <= 1
+        ? string.Concat(values)
+        : $"{string.Join(", ", values.Take(values.Count - 1))} or {values[^1]}";
 }

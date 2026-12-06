@@ -72,7 +72,7 @@ public sealed record ScannedFileInfo
     private static UnsupportedFormatIssue? GetUnsupportedFormatReason(string path, MediaInfoResult? result)
     {
         string extension = System.IO.Path.GetExtension(path);
-        if (!extension.Equals(".mkv", StringComparison.OrdinalIgnoreCase))
+        if (!SupportedFormat.IsSupportedExtension(extension))
             return extension.Length == 0 ? new(UnsupportedFormatKind.MissingExtension) : new(UnsupportedFormatKind.WrongExtension, extension);
 
         var formats = result?.Media?.Track?
@@ -81,7 +81,7 @@ public sealed record ScannedFileInfo
         if (formats is not { Length: > 0 })
             return new(UnsupportedFormatKind.UnknownContainer);
 
-        string? unsupported = formats.FirstOrDefault(format => !string.Equals(format, "Matroska", StringComparison.OrdinalIgnoreCase));
+        string? unsupported = formats.FirstOrDefault(format => !SupportedFormat.IsSupportedContainer(format));
         return unsupported is null ? null : new(UnsupportedFormatKind.WrongContainer, unsupported);
     }
 

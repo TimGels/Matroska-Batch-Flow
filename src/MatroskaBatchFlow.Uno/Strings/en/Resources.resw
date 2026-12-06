@@ -474,10 +474,14 @@
   <data name="ChecksAlwaysBlock" xml:space="preserve"><value>Blocks batch edits in every validation mode.</value></data>
   <data name="ChecksBlockBySettings" xml:space="preserve"><value>Blocks batch edits under your current validation settings.</value></data>
   <data name="ChecksDoNotBlock" xml:space="preserve"><value>Advisory · Does not block batch edits.</value></data>
-  <data name="ChecksMissingExtension" xml:space="preserve"><value>Missing .mkv extension.</value></data>
-  <data name="ChecksWrongExtension" xml:space="preserve"><value>Unsupported extension: {0}. Expected .mkv.</value></data>
+  <data name="ChecksMissingExtensionSingle" xml:space="preserve"><value>Missing {0} extension.</value><comment>{0}: the only supported extension, such as ".mkv".</comment></data>
+  <data name="ChecksMissingExtensionMultiple" xml:space="preserve"><value>Missing file extension. Expected one of: {0}.</value><comment>{0}: the supported extensions, such as ".mkv, .mka".</comment></data>
+  <data name="ChecksWrongExtensionSingle" xml:space="preserve"><value>Unsupported extension: {0}. Expected {1}.</value><comment>{0}: the file's extension; {1}: the only supported extension, such as ".mkv".</comment></data>
+  <data name="ChecksWrongExtensionMultiple" xml:space="preserve"><value>Unsupported extension: {0}. Expected one of: {1}.</value><comment>{0}: the file's extension; {1}: the supported extensions, such as ".mkv, .mka".</comment></data>
   <data name="ChecksUnknownContainer" xml:space="preserve"><value>The scan could not identify the container format.</value></data>
-  <data name="ChecksWrongContainer" xml:space="preserve"><value>Detected container: {0}. Expected Matroska.</value></data>
+  <data name="ChecksWrongContainerSingle" xml:space="preserve"><value>Detected container: {0}. Expected {1}.</value><comment>{0}: the scanned container; {1}: the only supported container, such as "Matroska".</comment></data>
+  <data name="ChecksWrongContainerMultiple" xml:space="preserve"><value>Detected container: {0}. Expected one of: {1}.</value><comment>{0}: the scanned container; {1}: the supported containers, such as "Matroska, WebM".</comment></data>
+  <data name="SupportedFormatListSeparator" xml:space="preserve"><value>, </value><comment>Separates the supported extensions or container names in a list, such as ".mkv, .mka". Not used for any other list.</comment></data>
   <data name="ChecksAbsentTrack" xml:space="preserve"><value>Track not present</value></data>
   <data name="ChecksUnspecified" xml:space="preserve"><value>Not specified</value></data>
   <data name="ChecksLanguageTag" xml:space="preserve"><value>{0} ({1})</value><comment>{0}: language name from the catalog; {1}: scanned tag.</comment></data>
