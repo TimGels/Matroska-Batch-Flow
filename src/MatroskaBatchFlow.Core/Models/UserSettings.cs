@@ -22,6 +22,18 @@ public sealed class UserSettings
     [JsonPropertyName("BatchHistory")]
     public BatchHistorySettings BatchHistory { get; set; } = new BatchHistorySettings();
 
+    [JsonPropertyName("Input")]
+    public InputSettings Input { get; set; } = new InputSettings();
+
+    public sealed class InputSettings
+    {
+        /// <summary>
+        /// Gets or sets whether dropping a folder also adds the files in its subfolders.
+        /// </summary>
+        [JsonPropertyName("IncludeSubfolders")]
+        public bool IncludeSubfolders { get; set; }
+    }
+
     public sealed class BatchHistorySettings
     {
         /// <summary>

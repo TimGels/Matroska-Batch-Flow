@@ -9,6 +9,7 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// and delegating execution to <see cref="IPipelineRunner"/>.
 /// </summary>
 /// <param name="runner">The pipeline runner that executes stages sequentially.</param>
+/// <param name="findFilesInFoldersStage">Stage: adds the files found in dropped folders to the input set.</param>
 /// <param name="filterDuplicatesStage">Stage: filters duplicate files from the input set.</param>
 /// <param name="scanFilesStage">Stage: scans files with MediaInfo.</param>
 /// <param name="refreshStaleMetadataStage">Stage: refreshes metadata for stale files.</param>
@@ -19,6 +20,7 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// <param name="logger">The logger for recording orchestration operations.</param>
 public sealed partial class BatchOperationOrchestrator(
     IPipelineRunner runner,
+    FindFilesInFoldersStage findFilesInFoldersStage,
     FilterDuplicateFilesStage filterDuplicatesStage,
     ScanFilesStage scanFilesStage,
     RefreshStaleMetadataStage refreshStaleMetadataStage,
@@ -29,17 +31,22 @@ public sealed partial class BatchOperationOrchestrator(
     ILogger<BatchOperationOrchestrator> logger) : IBatchOperationOrchestrator
 {
     /// <inheritdoc />
-    public async Task ImportFilesAsync(FileInfo[] files)
+    public Task ImportFilesAsync(FileInfo[] files) => ImportFilesAsync(files, []);
+
+    /// <inheritdoc />
+    public async Task ImportFilesAsync(FileInfo[] files, DirectoryInfo[] folders)
     {
-        if (files is null or { Length: 0 })
+        files ??= [];
+        folders ??= [];
+        if (files.Length == 0 && folders.Length == 0)
             return;
 
-        LogImportingFiles(files.Length);
+        LogImportingFiles(files.Length, folders.Length);
 
         var context = new PipelineContext();
         context.Set(PipelineContextKeys.InputFiles, files);
 
-        await runner.RunAsync(
+        List<IPipelineStage> stages =
         [
             filterDuplicatesStage,
             scanFilesStage,
@@ -47,7 +54,16 @@ public sealed partial class BatchOperationOrchestrator(
             addFilesStage,
             initTrackConfigStage,
             validateStage
-        ], context);
+        ];
+
+        if (folders.Length > 0)
+        {
+            // Only folder drops get this stage, so importing files alone does not briefly show its overlay.
+            context.Set(PipelineContextKeys.InputFolders, folders);
+            stages.Insert(0, findFilesInFoldersStage);
+        }
+
+        await runner.RunAsync(stages, context);
     }
 
     /// <inheritdoc />

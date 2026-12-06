@@ -77,6 +77,12 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     private bool isLogLevelControlEnabled;
 
     /// <summary>
+    /// Gets or sets whether dropping a folder also adds the files in its subfolders.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IncludeSubfolders { get; set; }
+
+    /// <summary>
     /// Gets or sets how many finished batches the Results page keeps. A double, because NumberBox binds to one.
     /// </summary>
     [ObservableProperty]
@@ -184,6 +190,9 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
         // Load theme setting
         selectedThemeIndex = (int)_uiPreferences.AppTheme;
+
+        // Load input settings
+        IncludeSubfolders = _userSettings.Value.Input?.IncludeSubfolders == true;
 
         // Determine if log level control should be enabled
         // If appsettings.json has a non-empty log level configured, disable user control
@@ -313,6 +322,30 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         catch (Exception ex)
         {
             LogSaveCustomPathFailed(ex);
+        }
+    }
+
+    /// <summary>
+    /// Saves whether dropping a folder also adds the files in its subfolders.
+    /// </summary>
+    /// <param name="value">The new value of the property.</param>
+    async partial void OnIncludeSubfoldersChanged(bool value)
+    {
+        // The constructor shows the saved value through this property too, which needs no save.
+        if (value == (_userSettings.Value.Input?.IncludeSubfolders ?? false))
+            return;
+
+        try
+        {
+            await _userSettings.UpdateAsync(settings =>
+            {
+                settings.Input ??= new UserSettings.InputSettings();
+                settings.Input.IncludeSubfolders = value;
+            });
+        }
+        catch (Exception ex)
+        {
+            LogSaveIncludeSubfoldersFailed(ex);
         }
     }
 

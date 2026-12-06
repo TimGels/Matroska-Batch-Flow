@@ -128,6 +128,7 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<ValidateStage>();
 
             // Uno pipeline stages
+            services.AddSingleton<FindFilesInFoldersStage>();
             services.AddSingleton<FilterDuplicateFilesStage>();
             services.AddSingleton<AddFilesToBatchStage>();
             services.AddSingleton<RemoveFilesFromBatchStage>();

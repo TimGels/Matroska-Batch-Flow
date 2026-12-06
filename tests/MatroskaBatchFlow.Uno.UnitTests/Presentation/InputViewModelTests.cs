@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using MatroskaBatchFlow.Core.Enums;
 using MatroskaBatchFlow.Core.Models;
 using MatroskaBatchFlow.Core.Services;
@@ -7,10 +8,12 @@ using MatroskaBatchFlow.Core.Services.FileValidation;
 using MatroskaBatchFlow.Core.UnitTests.Builders;
 using MatroskaBatchFlow.Core.Utilities;
 using MatroskaBatchFlow.Uno.Contracts.Services;
+using MatroskaBatchFlow.Uno.Messages;
 using MatroskaBatchFlow.Uno.Models;
 using MatroskaBatchFlow.Uno.Presentation;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using Windows.Storage;
 
 namespace MatroskaBatchFlow.Uno.UnitTests.Presentation;
 
@@ -215,6 +218,64 @@ public class InputViewModelTests : IDisposable
 
         await _orchestrator.Received(1).RemoveFilesAsync(Arg.Is<IEnumerable<ScannedFileInfo>>(
             files => files.Single() == clicked.FileInfo));
+    }
+
+    [Fact]
+    public async Task OnFilesDroppedAsync_ImportsDroppedFilesAndFoldersTogether()
+    {
+        var folderPath = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}")).FullName;
+        var filePath = Path.Combine(folderPath, "loose.mkv");
+        File.WriteAllText(filePath, "dummy");
+        var subfolderPath = Directory.CreateDirectory(Path.Combine(folderPath, "Season 1")).FullName;
+
+        try
+        {
+            using var viewModel = CreateViewModel();
+            IStorageItem[] items =
+            [
+                await StorageFile.GetFileFromPathAsync(filePath),
+                await StorageFolder.GetFolderFromPathAsync(subfolderPath),
+            ];
+
+            await viewModel.OnFilesDroppedAsync(items);
+
+            await _orchestrator.Received(1).ImportFilesAsync(
+                Arg.Is<FileInfo[]>(files => files.Single().FullName == filePath),
+                Arg.Is<DirectoryInfo[]>(folders => folders.Single().FullName == subfolderPath));
+        }
+        finally
+        {
+            Directory.Delete(folderPath, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task OnFilesDroppedAsync_SkipsItemsWithoutAPath_AndImportsTheRest()
+    {
+        var filePath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.mkv");
+        File.WriteAllText(filePath, "dummy");
+        var phoneFolder = Substitute.For<IStorageItem>();
+        phoneFolder.Path.Returns(string.Empty);
+        var messages = new List<DropItemsWithoutPathMessage>();
+        var recipient = new object();
+        WeakReferenceMessenger.Default.Register<DropItemsWithoutPathMessage>(recipient, (_, message) => messages.Add(message));
+
+        try
+        {
+            using var viewModel = CreateViewModel();
+
+            await viewModel.OnFilesDroppedAsync([phoneFolder, await StorageFile.GetFileFromPathAsync(filePath)]);
+
+            Assert.Equal([new DropItemsWithoutPathMessage(1)], messages);
+            await _orchestrator.Received(1).ImportFilesAsync(
+                Arg.Is<FileInfo[]>(files => files.Single().FullName == filePath),
+                Arg.Is<DirectoryInfo[]>(folders => folders.Length == 0));
+        }
+        finally
+        {
+            WeakReferenceMessenger.Default.UnregisterAll(recipient);
+            File.Delete(filePath);
+        }
     }
 
     [Fact]

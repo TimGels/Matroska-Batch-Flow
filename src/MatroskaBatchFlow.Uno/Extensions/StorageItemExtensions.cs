@@ -35,4 +35,22 @@ public static class StorageItemExtensions
         ArgumentNullException.ThrowIfNull(storageItems);
         return [.. storageItems.Select(item => item.ToFileInfo())];
     }
+
+    /// <summary>
+    /// Converts the specified <see cref="IStorageItem"/> to a <see cref="DirectoryInfo"/> object.
+    /// </summary>
+    /// <param name="storageItem">The storage item to convert. Must not be <see langword="null"/>.</param>
+    /// <returns>A <see cref="DirectoryInfo"/> object representing the folder at the path of <paramref name="storageItem"/>.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the <paramref name="storageItem"/> has a <see cref="IStorageItem.Path"/> that is <see
+    /// langword="null"/>, empty, or consists only of whitespace.</exception>
+    /// <exception cref="ArgumentNullException">Thrown if <paramref name="storageItem"/> is <see langword="null"/>.</exception>
+    public static DirectoryInfo ToDirectoryInfo(this IStorageItem storageItem)
+    {
+        ArgumentNullException.ThrowIfNull(storageItem);
+
+        if (string.IsNullOrWhiteSpace(storageItem.Path))
+            throw new InvalidOperationException("Storage item has no valid path");
+
+        return new DirectoryInfo(storageItem.Path);
+    }
 }

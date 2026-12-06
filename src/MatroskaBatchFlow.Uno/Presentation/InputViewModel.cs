@@ -93,34 +93,32 @@ public sealed partial class InputViewModel : ObservableObject, IFilesDropped, IN
     }
 
     /// <summary>
-    /// Handles the event when files are dropped onto the application.
+    /// Imports the dropped files, and the supported files in the dropped folders, in one import.
     /// </summary>
-    /// <remarks>This method filters the dropped items to include only <see cref="StorageFile"/> instances. If
-    /// any non-file items (e.g., folders) are detected, a dialog message is sent to notify the user, and no further
-    /// processing occurs. Valid files are imported asynchronously for further processing.</remarks>
-    /// <param name="files">An array of <see cref="IStorageItem"/> objects representing the dropped items. Only files are processed; folders
-    /// are ignored.</param>
-    /// <returns>A completed <see cref="Task"/> representing the asynchronous operation.</returns>
+    /// <remarks>
+    /// Dropped files are imported as they are, so unsupported files still show up in the checks. Folders only add files
+    /// with the supported extension, including their subfolders when that setting is on. Items without a file system path,
+    /// such as a folder on a phone or camera, are skipped and reported to the user.
+    /// </remarks>
+    /// <param name="files">The dropped files and folders.</param>
+    /// <returns>A <see cref="Task"/> that completes when the import has finished.</returns>
     public async Task OnFilesDroppedAsync(IStorageItem[] files)
     {
         if (files is null or { Length: 0 })
             return;
 
-        // Filter out only StorageFile instances from the dropped items.
-        List<StorageFile> storageFiles = [.. files.OfType<StorageFile>().Where(sf => sf is not null)];
-        var containsNonFiles = files.Length != storageFiles.Count;
-
-        if (containsNonFiles)
+        var itemsWithPath = files.Where(item => !string.IsNullOrWhiteSpace(item?.Path)).ToList();
+        var skippedCount = files.Length - itemsWithPath.Count;
+        if (skippedCount > 0)
         {
-            WeakReferenceMessenger.Default.Send(
-                new DialogMessage("Invalid Files", "Only files can be added, not folders.")
-            );
-
-            return;
+            LogDropItemsWithoutPathSkipped(skippedCount);
+            WeakReferenceMessenger.Default.Send(new DropItemsWithoutPathMessage(skippedCount));
         }
 
-        // Import the files for further processing and validation.
-        await _orchestrator.ImportFilesAsync(storageFiles.ToFileInfo());
+        FileInfo[] droppedFiles = [.. itemsWithPath.OfType<StorageFile>().Select(file => file.ToFileInfo())];
+        DirectoryInfo[] droppedFolders = [.. itemsWithPath.OfType<StorageFolder>().Select(folder => folder.ToDirectoryInfo())];
+
+        await _orchestrator.ImportFilesAsync(droppedFiles, droppedFolders);
     }
 
     /// <summary>

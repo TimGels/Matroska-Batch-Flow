@@ -20,6 +20,7 @@ namespace MatroskaBatchFlow.Uno.UnitTests.Services;
 public class BatchOperationOrchestratorTests
 {
     private readonly IPipelineRunner _pipelineRunner;
+    private readonly FindFilesInFoldersStage _findFilesInFoldersStage;
     private readonly FilterDuplicateFilesStage _filterDuplicatesStage;
     private readonly ScanFilesStage _scanFilesStage;
     private readonly RefreshStaleMetadataStage _refreshStaleMetadataStage;
@@ -36,6 +37,8 @@ public class BatchOperationOrchestratorTests
 
         // Create real stage instances with mocked dependencies.
         // The runner is mocked so stage methods are never called — only identity matters.
+        _findFilesInFoldersStage = CreateFindFilesInFoldersStage(Substitute.For<IPlatformService>());
+
         _filterDuplicatesStage = new FilterDuplicateFilesStage(
             Substitute.For<IBatchConfiguration>(),
             Substitute.For<IPlatformService>(),
@@ -68,6 +71,7 @@ public class BatchOperationOrchestratorTests
 
         await orchestrator.ImportFilesAsync(null!);
         await orchestrator.ImportFilesAsync([]);
+        await orchestrator.ImportFilesAsync([], []);
 
         await _pipelineRunner.DidNotReceive().RunAsync(
             Arg.Any<IReadOnlyList<IPipelineStage>>(),
@@ -177,6 +181,7 @@ public class BatchOperationOrchestratorTests
 
             var orchestrator = new BatchOperationOrchestrator(
                 new ExecutingPipelineRunner(),
+                CreateFindFilesInFoldersStage(platformService),
                 new FilterDuplicateFilesStage(batchConfig, platformService, Substitute.For<ILogger<FilterDuplicateFilesStage>>()),
                 new ScanFilesStage(fileScanner, Substitute.For<ILogger<ScanFilesStage>>()),
                 new RefreshStaleMetadataStage(fileScanner, batchConfig, pathComparer, Substitute.For<ILogger<RefreshStaleMetadataStage>>()),
@@ -233,6 +238,29 @@ public class BatchOperationOrchestratorTests
         {
             File.Delete(testFile);
         }
+    }
+
+    [Fact]
+    public async Task ImportFilesAsync_WithFolders_SearchesThemBeforeTheOtherImportStages()
+    {
+        IReadOnlyList<IPipelineStage>? capturedStages = null;
+        PipelineContext? capturedContext = null;
+        await _pipelineRunner.RunAsync(
+            Arg.Do<IReadOnlyList<IPipelineStage>>(s => capturedStages = s),
+            Arg.Do<PipelineContext>(c => capturedContext = c),
+            Arg.Any<CancellationToken>());
+
+        var folder = new DirectoryInfo(Path.GetTempPath());
+        var orchestrator = CreateOrchestrator();
+
+        await orchestrator.ImportFilesAsync([], [folder]);
+
+        Assert.NotNull(capturedStages);
+        Assert.Equal(7, capturedStages.Count);
+        Assert.Same(_findFilesInFoldersStage, capturedStages[0]);
+        Assert.Same(_filterDuplicatesStage, capturedStages[1]);
+        Assert.NotNull(capturedContext);
+        Assert.Same(folder, Assert.Single(capturedContext.Get<DirectoryInfo[]>(PipelineContextKeys.InputFolders)));
     }
 
     [Fact]
@@ -310,6 +338,7 @@ public class BatchOperationOrchestratorTests
     {
         return new BatchOperationOrchestrator(
             _pipelineRunner,
+            _findFilesInFoldersStage,
             _filterDuplicatesStage,
             _scanFilesStage,
             _refreshStaleMetadataStage,
@@ -343,6 +372,17 @@ public class BatchOperationOrchestratorTests
         var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.mkv");
         File.Create(path).Dispose();
         return path;
+    }
+
+    private static FindFilesInFoldersStage CreateFindFilesInFoldersStage(IPlatformService platformService)
+    {
+        var userSettings = Substitute.For<IWritableSettings<UserSettings>>();
+        userSettings.Value.Returns(new UserSettings());
+
+        return new FindFilesInFoldersStage(
+            userSettings,
+            platformService,
+            Substitute.For<ILogger<FindFilesInFoldersStage>>());
     }
 
     private static ScannedFileInfo CreateScannedFile(string path, bool audioDefault = false)

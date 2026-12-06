@@ -95,6 +95,16 @@
                     </controls:Case>
                 </controls:SwitchPresenter>
 
+                <!--Adding files section-->
+                <TextBlock x:Uid="SettingsAddingFilesSection"
+                           Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
+
+                <controls:SettingsCard x:Uid="SettingsIncludeSubfolders"
+                                       HeaderIcon="{ui:FontIcon Glyph=&#xE8B7;}">
+                    <ToggleSwitch x:Uid="SettingsIncludeSubfoldersToggle"
+                                  IsOn="{x:Bind ViewModel.IncludeSubfolders, Mode=TwoWay}" />
+                </controls:SettingsCard>
+
                 <!--Batch Validation section-->
                 <TextBlock x:Name="ValidationHeader" x:Uid="ChecksSettingsSection"
                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}" />
