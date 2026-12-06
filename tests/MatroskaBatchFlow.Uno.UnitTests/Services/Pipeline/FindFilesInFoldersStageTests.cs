@@ -73,6 +73,23 @@ public sealed class FindFilesInFoldersStageTests : IDisposable
         Assert.Equal(expectedCount, context.Get<FileInfo[]>(PipelineContextKeys.InputFiles).Length);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_SkipsHiddenFilesInADroppedFolder()
+    {
+        var episode = CreateFile(Path.Combine("Show", "episode 1.mkv"));
+        var hidden = CreateFile(Path.Combine("Show", ".episode 2.mkv"));
+        // Linux and macOS treat names that start with a dot as hidden. Windows needs the attribute.
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(hidden, File.GetAttributes(hidden) | FileAttributes.Hidden);
+        }
+        var context = CreateContext([], [new DirectoryInfo(Path.Combine(_root, "Show"))]);
+
+        await _stage.ExecuteAsync(context, null, CancellationToken.None);
+
+        Assert.Equal([episode], context.Get<FileInfo[]>(PipelineContextKeys.InputFiles).Select(file => file.FullName));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

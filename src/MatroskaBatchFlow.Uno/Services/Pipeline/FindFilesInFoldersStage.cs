@@ -12,9 +12,11 @@ namespace MatroskaBatchFlow.Uno.Services.Pipeline;
 /// </summary>
 /// <remarks>
 /// Only files with one of the <see cref="SupportedFormat.Extensions"/> are added, so a folder never adds a file that the
-/// checks reject for its extension. Hidden files are included and System files are skipped. Subfolders are searched only
-/// when <see cref="UserSettings.InputSettings.IncludeSubfolders"/> is on. A file that was also dropped by itself, or that
-/// is found through more than one dropped folder, is added once. If the drop leaves nothing to import, the stage sends a
+/// checks reject for its extension. Hidden files and folders inside a dropped folder are skipped, as Explorer hides them
+/// by default. That also keeps out the Recycle Bin and dot folders such as a Linux trash folder. Folders with only the
+/// System attribute, such as folders with a custom icon, are searched. Subfolders are searched only when
+/// <see cref="UserSettings.InputSettings.IncludeSubfolders"/> is on. A file that was also dropped by itself, or that is
+/// found through more than one dropped folder, is added once. If the drop leaves nothing to import, the stage sends a
 /// <see cref="NoFilesInFoldersMessage"/> and aborts the pipeline.
 /// </remarks>
 public sealed partial class FindFilesInFoldersStage(
@@ -76,7 +78,7 @@ public sealed partial class FindFilesInFoldersStage(
             try
             {
                 var folderPaths = FolderFileFinder
-                    .FindFiles(folder.FullName, SupportedFormat.Extensions, includeSubfolders, excludeHidden: false)
+                    .FindFiles(folder.FullName, SupportedFormat.Extensions, includeSubfolders, excludeHidden: true)
                     .ToList();
                 folderPaths.Sort(FolderFileFinder.PathOrder);
                 paths.AddRange(folderPaths);

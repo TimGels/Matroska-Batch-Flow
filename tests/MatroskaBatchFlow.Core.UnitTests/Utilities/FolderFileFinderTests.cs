@@ -68,42 +68,79 @@ public sealed class FolderFileFinderTests : IDisposable
         }
     }
 
-    [Fact(Skip = "Only Windows has a System attribute.", SkipUnless = nameof(IsWindows))]
-    public void FindFiles_SkipsSystemFolders_SoARecycleBinIsNotSearched()
+    [Theory(Skip = "Only Windows has a System attribute.", SkipUnless = nameof(IsWindows))]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FindFiles_SkipsARecycleBin_WhetherOrNotHiddenEntriesAreSkipped(bool excludeHidden)
     {
         var kept = CreateFile("episode 1.mkv");
         CreateFile(Path.Combine("$RECYCLE.BIN", "$R123456.mkv"));
         var recycleBin = new DirectoryInfo(Path.Combine(_root, "$RECYCLE.BIN"));
-        recycleBin.Attributes |= FileAttributes.System;
+        recycleBin.Attributes |= FileAttributes.Hidden | FileAttributes.System;
 
         try
         {
-            var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: true, excludeHidden: false);
+            var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: true, excludeHidden);
 
             Assert.Equal(new[] { kept }, found);
         }
         finally
         {
-            recycleBin.Attributes &= ~FileAttributes.System;
+            recycleBin.Attributes &= ~(FileAttributes.Hidden | FileAttributes.System);
         }
     }
 
-    [Fact(Skip = "Only Windows has a System attribute.", SkipUnless = nameof(IsWindows))]
-    public void FindFiles_SearchesTheFolderItself_EvenWithTheSystemAttribute_LikeADriveRoot()
+    [Fact]
+    public void FindFiles_WhenHiddenEntriesAreSkipped_SkipsHiddenFilesAndFolders()
     {
-        var episode = CreateFile("episode 1.mkv");
-        var root = new DirectoryInfo(_root);
-        root.Attributes |= FileAttributes.System;
+        var kept = CreateFile(Path.Combine("Season 1", "episode 1.mkv"));
+        var hiddenFile = CreateFile(Path.Combine("Season 1", ".episode 2.mkv"));
+        CreateFile(Path.Combine(".Trash-1000", "files", "episode 3.mkv"));
+        // Linux and macOS treat names that start with a dot as hidden. Windows needs the attribute.
+        Hide(new FileInfo(hiddenFile));
+        Hide(new DirectoryInfo(Path.Combine(_root, ".Trash-1000")));
+
+        var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: true, excludeHidden: true);
+
+        Assert.Equal(new[] { kept }, found);
+    }
+
+    [Fact(Skip = "Only Windows has a System attribute.", SkipUnless = nameof(IsWindows))]
+    public void FindFiles_WhenHiddenEntriesAreSkipped_SearchesFoldersThatOnlyHaveTheSystemAttribute()
+    {
+        var episode = CreateFile(Path.Combine("Season 1", "episode 1.mkv"));
+        // Giving a folder a custom icon with "attrib +s" marks it as a System folder.
+        var customIcon = new DirectoryInfo(Path.Combine(_root, "Season 1"));
+        customIcon.Attributes |= FileAttributes.System;
 
         try
         {
-            var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: false, excludeHidden: false);
+            var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: true, excludeHidden: true);
 
             Assert.Equal(new[] { episode }, found);
         }
         finally
         {
-            root.Attributes &= ~FileAttributes.System;
+            customIcon.Attributes &= ~FileAttributes.System;
+        }
+    }
+
+    [Fact(Skip = "Only Windows has a System attribute.", SkipUnless = nameof(IsWindows))]
+    public void FindFiles_SearchesTheFolderItself_EvenWhenItIsAHiddenSystemFolder_LikeADriveRoot()
+    {
+        var episode = CreateFile("episode 1.mkv");
+        var root = new DirectoryInfo(_root);
+        root.Attributes |= FileAttributes.Hidden | FileAttributes.System;
+
+        try
+        {
+            var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: false, excludeHidden: true);
+
+            Assert.Equal(new[] { episode }, found);
+        }
+        finally
+        {
+            root.Attributes &= ~(FileAttributes.Hidden | FileAttributes.System);
         }
     }
 
@@ -125,6 +162,14 @@ public sealed class FolderFileFinderTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, "dummy");
         return path;
+    }
+
+    private static void Hide(FileSystemInfo entry)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            entry.Attributes |= FileAttributes.Hidden;
+        }
     }
 
     private static bool CanList(DirectoryInfo folder)
