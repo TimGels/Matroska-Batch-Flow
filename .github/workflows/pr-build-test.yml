@@ -177,8 +177,8 @@ jobs:
     - name: Test bundled Linux MediaInfo library
       run: dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --configuration Release -p:EnableWindowsTargeting=true --filter-class "*BundledMediaInfoCompatibilityTests" --minimum-expected-tests 2
 
-  history-process:
-    name: History process tests (${{ matrix.os }})
+  platform-specific:
+    name: Platform-specific tests (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.src == 'true'
     strategy:
@@ -191,9 +191,15 @@ jobs:
     - uses: actions/setup-dotnet@v5
       with:
         dotnet-version: ${{ env.DOTNET_VERSION }}
-    # Windows already runs these in the full integration suite. On Unix restore the multi-target projects,
-    # but execute only the portable net10.0 tests, using the runner's native filesystem.
-    - run: dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --configuration Release -p:EnableWindowsTargeting=true --filter-class "*BatchHistoryProcessTests" --minimum-expected-tests 3
+    # Windows already runs these in the full test suites. On Unix restore the multi-target projects,
+    # but execute only the tests whose behavior depends on the OS, using the runner's native filesystem.
+    # Tests that need a Windows-only feature, such as the System attribute, are skipped and not counted.
+    - name: Core unit tests
+      run: dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --configuration Release --filter-trait "Category=PlatformSpecific" --minimum-expected-tests 8
+    - name: Uno unit tests
+      run: dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests --configuration Release -p:EnableWindowsTargeting=true --filter-trait "Category=PlatformSpecific" --minimum-expected-tests 7
+    - name: History process tests
+      run: dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --configuration Release -p:EnableWindowsTargeting=true --filter-class "*BatchHistoryProcessTests" --minimum-expected-tests 3
 
   test-summary:
     name: Test Summary

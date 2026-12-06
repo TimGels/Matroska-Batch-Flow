@@ -12,7 +12,12 @@ namespace MatroskaBatchFlow.Uno.UnitTests.Services.Pipeline;
 /// <summary>
 /// Contains unit tests for the <see cref="FindFilesInFoldersStage"/> class.
 /// </summary>
+/// <remarks>
+/// These tests search real folders and compare paths the way the current platform does, so CI also runs them on Linux
+/// and macOS.
+/// </remarks>
 [Collection(MessengerCollectionDefinition.Name)]
+[Trait("Category", "PlatformSpecific")]
 public sealed class FindFilesInFoldersStageTests : IDisposable
 {
     private readonly string _root = Directory.CreateDirectory(

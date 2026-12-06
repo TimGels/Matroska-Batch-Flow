@@ -95,6 +95,13 @@ dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests/MatroskaBatchFlow.Un
 dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests/MatroskaBatchFlow.Uno.IntegrationTests.csproj
 ```
 
+### Run Platform-Specific Unit Tests
+Tests whose result depends on the OS carry `[Trait("Category", "PlatformSpecific")]`. CI runs only these on Linux and macOS.
+```powershell
+dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --filter-trait "Category=PlatformSpecific"
+dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests -p:EnableWindowsTargeting=true --filter-trait "Category=PlatformSpecific"
+```
+
 ### Run Tests with Coverage
 ```powershell
 dotnet test --report-xunit-trx --coverlet --coverlet-output-format cobertura

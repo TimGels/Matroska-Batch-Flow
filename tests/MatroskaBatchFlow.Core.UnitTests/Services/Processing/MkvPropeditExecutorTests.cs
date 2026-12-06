@@ -44,6 +44,7 @@ public class MkvPropeditExecutorTests
     }
 
     [Fact]
+    [Trait("Category", "PlatformSpecific")]
     public async Task ExecuteAsync_ForcesEnglishOutput_OnWindows()
     {
         // Arrange
