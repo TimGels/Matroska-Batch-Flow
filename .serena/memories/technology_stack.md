@@ -120,11 +120,13 @@
 ### Manifest Files
 - `app.manifest` - Windows application manifest
 - `Package.appxmanifest` - UWP/WinAppSDK package manifest
+- `Package.Store.appxmanifest` - Microsoft Store package manifest, used by StoreUpload builds
 - `Package.StoreAssociation.xml` - Store association
 
 ## Localization
-- Built-in support via Uno Platform Localization feature
-- Strings organized in `Strings/` directory
+- Code reads `.resw` strings through WinUI's `ResourceLoader` in `UiText`. Uno's Localization feature is referenced, but `UseLocalization` isn't called, so `LocalizationConfiguration` in `appsettings.json` is unused
+- Strings organized in `Strings/<language>/`, with English defaults in `Strings/en`
+- Both package manifests use `x-generate`, so each `Strings/<language>/` folder becomes a language the Microsoft Store lists. Only add complete translations
 - XAML `x:Uid` for string resource binding
 
 ## Logging
