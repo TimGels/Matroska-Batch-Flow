@@ -9,8 +9,17 @@ namespace MatroskaBatchFlow.Core.UnitTests.Services;
 /// <summary>
 /// Contains unit tests for the FileScanner class.
 /// </summary>
+/// <remarks>
+/// These tests search real folders and read files with the bundled MediaInfo library, so CI also runs them on Linux and
+/// macOS. The repository does not bundle MediaInfo for macOS, so tests that read a file are skipped there.
+/// </remarks>
+[Trait("Category", "PlatformSpecific")]
 public class FileScannerTests
 {
+    private const string NoBundledMediaInfo = "The repository bundles MediaInfo only for Windows and Linux.";
+
+    public static bool IsWindowsOrLinux => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
+
     private readonly ILogger<FileScanner> _logger = Substitute.For<ILogger<FileScanner>>();
     private readonly string _testDirectory = Path.Combine(Path.GetTempPath(), "FileScannerTests");
 
@@ -40,7 +49,7 @@ public class FileScannerTests
         await Assert.ThrowsAsync<ArgumentException>(() => scanner.ScanAsync(Array.Empty<FileInfo>()));
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanAsync_ReturnsScannedFiles_WhenGivenValidFiles()
     {
         // Arrange
@@ -56,7 +65,7 @@ public class FileScannerTests
         Assert.Equal(testFile, result.First().Path);
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanAsync_ScansMultipleFiles()
     {
         // Arrange
@@ -72,7 +81,7 @@ public class FileScannerTests
         Assert.Equal(2, result.Count());
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanAsync_ReportsDeterministicProgress()
     {
         // Arrange
@@ -93,7 +102,7 @@ public class FileScannerTests
         });
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanAsync_UpdatesInternalScannedFilesList()
     {
         // Arrange
@@ -109,7 +118,7 @@ public class FileScannerTests
         Assert.Single(scannedFiles);
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanAsync_ClearsPreviousScannedFiles()
     {
         // Arrange
@@ -139,7 +148,7 @@ public class FileScannerTests
         await Assert.ThrowsAsync<DirectoryNotFoundException>(() => scanner.ScanWithMediaInfoAsync());
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_ScansFilesInDirectory_NonRecursive()
     {
         // Arrange
@@ -159,7 +168,7 @@ public class FileScannerTests
         Assert.Equal(2, result.Count());
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_ScansFilesInDirectory_Recursive()
     {
         // Arrange
@@ -178,7 +187,7 @@ public class FileScannerTests
         Assert.Equal(2, result.Count());
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_FiltersFilesByExtension()
     {
         // Arrange
@@ -197,7 +206,7 @@ public class FileScannerTests
         Assert.EndsWith(".mkv", result.First().Path);
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_SupportsMultipleExtensions()
     {
         // Arrange
@@ -215,13 +224,12 @@ public class FileScannerTests
         Assert.Equal(2, result.Count());
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_ExcludesHiddenFiles_WhenExcludeHiddenIsTrue()
     {
         // Arrange
         var normalFile = CreateTestMkvFile("normal.mkv");
-        var hiddenFile = CreateTestMkvFile("hidden.mkv");
-        File.SetAttributes(hiddenFile, FileAttributes.Hidden);
+        CreateHiddenTestMkvFile();
 
         var options = CreateScanOptions(_testDirectory, false, true, new[] { ".mkv" });
         var scanner = new FileScanner(options, _logger);
@@ -234,13 +242,12 @@ public class FileScannerTests
         Assert.Equal(normalFile, result.First().Path);
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_IncludesHiddenFiles_WhenExcludeHiddenIsFalse()
     {
         // Arrange
         CreateTestMkvFile("normal.mkv");
-        var hiddenFile = CreateTestMkvFile("hidden.mkv");
-        File.SetAttributes(hiddenFile, FileAttributes.Hidden);
+        CreateHiddenTestMkvFile();
 
         var options = CreateScanOptions(_testDirectory, false, false, new[] { ".mkv" });
         var scanner = new FileScanner(options, _logger);
@@ -268,7 +275,7 @@ public class FileScannerTests
         Assert.Empty(result);
     }
 
-    [Fact]
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
     public async Task ScanWithMediaInfoAsync_IsCaseInsensitiveForExtensions()
     {
         // Arrange
@@ -322,6 +329,18 @@ public class FileScannerTests
     {
         var filePath = Path.Combine(_testDirectory, filename);
         File.WriteAllText(filePath, "dummy mkv content");
+        return filePath;
+    }
+
+    private string CreateHiddenTestMkvFile()
+    {
+        var filePath = CreateTestMkvFile(".hidden.mkv");
+        // Linux and macOS treat names that start with a dot as hidden. Windows needs the attribute.
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(filePath, FileAttributes.Hidden);
+        }
+
         return filePath;
     }
 
