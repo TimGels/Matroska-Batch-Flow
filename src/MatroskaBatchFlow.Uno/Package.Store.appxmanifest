@@ -6,7 +6,7 @@
   xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
   IgnorableNamespaces="uap rescap mp">
 
-  <Identity  Name="22674TimGels.MatroskaBatchFlow"  Version="0.14.0.0" Publisher="CN=3095B4D2-D597-43C2-BFA6-AC26DB73293D"/>
+  <Identity  Name="22674TimGels.MatroskaBatchFlow"  Version="0.15.0.0" Publisher="CN=3095B4D2-D597-43C2-BFA6-AC26DB73293D"/>
   <Properties >
 
   <DisplayName>Matroska Batch Flow</DisplayName>
