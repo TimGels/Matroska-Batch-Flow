@@ -6,8 +6,6 @@ namespace MatroskaBatchFlow.Uno.Services;
 
 public class FilePickerDialogService : IFilePickerDialogService
 {
-    private static readonly string[] AllowedFileTypes = [".mkv"];
-
     /// <summary>
     /// Displays a file picker dialog that allows the user to select multiple files with a specific file type filter.
     /// </summary>
@@ -21,7 +19,7 @@ public class FilePickerDialogService : IFilePickerDialogService
             SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
         };
 
-        foreach (var fileType in AllowedFileTypes)
+        foreach (var fileType in SupportedFormat.Extensions)
         {
             picker.FileTypeFilter.Add(fileType);
         }

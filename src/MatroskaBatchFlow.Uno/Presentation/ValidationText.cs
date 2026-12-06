@@ -233,10 +233,13 @@ public static class ValidationText
         {
             return issue.Kind switch
             {
-                UnsupportedFormatKind.MissingExtension => Get("ChecksMissingExtension"),
-                UnsupportedFormatKind.WrongExtension => Format("ChecksWrongExtension", issue.Detail),
+                UnsupportedFormatKind.MissingExtension => Format(
+                    CountedKey("ChecksMissingExtension", SupportedFormat.Extensions.Count), SupportedFormatText.Extensions),
+                UnsupportedFormatKind.WrongExtension => Format(
+                    CountedKey("ChecksWrongExtension", SupportedFormat.Extensions.Count), issue.Detail, SupportedFormatText.Extensions),
                 UnsupportedFormatKind.UnknownContainer => Get("ChecksUnknownContainer"),
-                UnsupportedFormatKind.WrongContainer => Format("ChecksWrongContainer", issue.Detail),
+                UnsupportedFormatKind.WrongContainer => Format(
+                    CountedKey("ChecksWrongContainer", SupportedFormat.Containers.Count), issue.Detail, SupportedFormatText.Containers),
                 _ => throw new ArgumentOutOfRangeException(nameof(evidence))
             };
         }
