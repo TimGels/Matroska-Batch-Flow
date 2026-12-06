@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MatroskaBatchFlow.Core.Models;
 using MatroskaBatchFlow.Core.Models.AppSettings;
+using MatroskaBatchFlow.Core.Utilities;
 using MatroskaBatchFlow.Core.Utilities.MediaInfoLib;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -86,20 +87,11 @@ public partial class FileScanner(IOptionsMonitor<ScanOptions> optionsMonitor, IL
     /// Retrieves files from the directory based on the filtering options.
     /// </summary>
     /// <returns>A collection of <see cref="string"/> file paths that match the filtering criteria.</returns>
-    private IEnumerable<string> GetFilteredFiles()
-    {
-        var files = Directory.EnumerateFiles(
-            _options.DirectoryPath,
-            "*.*",
-            _options.Recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly);
-
-        if (_options.ExcludeHidden)
-        {
-            files = files.Where(f => (File.GetAttributes(f) & FileAttributes.Hidden) == 0);
-        }
-
-        return files.Where(f => _options.AllowedExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase));
-    }
+    private IEnumerable<string> GetFilteredFiles() => FolderFileFinder.FindFiles(
+        _options.DirectoryPath,
+        _options.AllowedExtensions,
+        _options.Recursive,
+        _options.ExcludeHidden);
 
     /// <summary>
     /// Parses the JSON MediaInfo summary into a <see cref="ScannedFileInfo"/> object.

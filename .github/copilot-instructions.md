@@ -93,6 +93,8 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
   - **Cancellation**: a running mkvpropedit is never stopped: it edits the file in place, and its progress output reaches us with a delay, so it cannot prove that writing has not started. `MkvPropeditExecutor` passes `CancellationToken.None` to `ProcessRunner` and only checks the caller's token before starting. Cancel lets the current file finish and marks the remaining files `Canceled`
   - `FileProcessingOrchestrator` must not use `ConfigureAwait(false)`: its per-file `Progress<int>` and status changes rely on the captured UI context
 
+- **Folder drops**: `InputViewModel.OnFilesDroppedAsync` passes dropped files and folders together to `IBatchOperationOrchestrator.ImportFilesAsync(files, folders)`. Only then does the import pipeline start with `FindFilesInFoldersStage`, so file-only imports skip its overlay. The stage uses Core's `FolderFileFinder` to add files with one of the `SupportedFormat.Extensions` (only `.mkv` today), the same list the checks use, so it never reads `ScanOptions` from `appsettings.json`. It includes hidden files, searches subfolders only when `UserSettings.Input.IncludeSubfolders` is on (off by default), skips unreadable and System folders, adds each path once and sorts each folder's files by path. When a drop leaves nothing to import, it sends `NoFilesInFoldersMessage`, which `MainPage` turns into a localized dialog. Dropped items without a file system path, such as folders on a phone or camera connected over USB, are skipped and reported with `DropItemsWithoutPathMessage`. Network shares have a path and are added normally, and the rest of the drop is still imported. Dropped files are never filtered by extension, so unsupported ones still reach the checks
+
 - **Validation System**: Rule-based validation with three strictness modes (Strict, Lenient, Custom)
   - Rules implement `IFileValidationRule` (e.g., `TrackCountConsistencyRule`, `LanguageConsistencyRule`)
   - Results are severity-based: Error, Warning, Information
@@ -238,7 +240,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 - **appsettings.json**: Application configuration (validated on startup)
   - `MkvPropeditPath`: Path to mkvpropedit executable (default: `"mkvpropedit"`)
   - `LanguageOptions.FilePath`: Path to languages.json (default: `"Resources\\languages.json"` in config)
-  - `ScanOptions`: Default scanning behavior
+  - `ScanOptions`: Folder scan settings for `FileScanner.ScanWithMediaInfoAsync`, which only the Console project calls. The app does not read them: folder drops use `SupportedFormat.Extensions` and `UserSettings.Input.IncludeSubfolders`
 - **Resources/languages.json**: ISO 639-2 language codes with display names
 - **Binaries/**: Native libraries (MediaInfo.dll, mkvpropedit.exe for Windows; libmediainfo.so for Linux)
 - **User settings**: Stored in local app data folder via `WritableJsonSettings<T>`

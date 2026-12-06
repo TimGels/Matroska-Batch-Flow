@@ -158,7 +158,7 @@ Consistency rules that compare track properties across files use the **rolling r
 ## Processing Pipeline
 
 ### File Processing Sequence
-1. User adds files to batch
+1. User adds files to batch. Dropped folders first go through `FindFilesInFoldersStage`, which adds their `.mkv` files (subfolders only when `UserSettings.Input.IncludeSubfolders` is on) and reports a drop with nothing to import
 2. MediaInfo scans each file
 3. `BatchTrackCountSynchronizer` creates per-file configurations (Stage 1)
 4. `FileProcessingEngine` applies all `IFileProcessingRule` implementations (Stage 2)

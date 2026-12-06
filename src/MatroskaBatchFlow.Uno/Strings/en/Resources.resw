@@ -251,6 +251,51 @@
     <value>File picker is not available at this time. Please try again.</value>
   </data>
 
+  <data name="SettingsAddingFilesSection.Text" xml:space="preserve"><value>Adding files</value></data>
+  <data name="SettingsIncludeSubfolders.Header" xml:space="preserve"><value>Include subfolders</value></data>
+  <data name="SettingsIncludeSubfolders.Description" xml:space="preserve">
+    <value>When you drop a folder, also add files from its subfolders.</value>
+  </data>
+  <data name="SettingsIncludeSubfoldersToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Include subfolders</value>
+  </data>
+  <data name="FolderDropNoFilesTitle" xml:space="preserve">
+    <value>No supported files found</value>
+    <comment>Title of the dialog shown when the dropped folders contain no files to add.</comment>
+  </data>
+  <data name="FolderDropNoFilesSingle" xml:space="preserve">
+    <value>The dropped folder doesn't contain any supported files ({0}). To also search its subfolders, turn on “Include subfolders” in Settings.</value>
+    <comment>Shown when one folder was dropped while Include subfolders is off. {0} is the list of supported extensions, such as ".mkv" or ".mkv, .mka", joined with SupportedFormatListSeparator. Use the same setting name as SettingsIncludeSubfolders.Header.</comment>
+  </data>
+  <data name="FolderDropNoFilesMultiple" xml:space="preserve">
+    <value>The dropped folders don't contain any supported files ({0}). To also search their subfolders, turn on “Include subfolders” in Settings.</value>
+    <comment>Shown when several folders were dropped while Include subfolders is off. {0} is the list of supported extensions, such as ".mkv" or ".mkv, .mka". Use the same setting name as SettingsIncludeSubfolders.Header.</comment>
+  </data>
+  <data name="FolderDropNoFilesWithSubfoldersSingle" xml:space="preserve">
+    <value>The dropped folder and its subfolders don't contain any supported files ({0}).</value>
+    <comment>{0} is the list of supported extensions, such as ".mkv" or ".mkv, .mka".</comment>
+  </data>
+  <data name="FolderDropNoFilesWithSubfoldersMultiple" xml:space="preserve">
+    <value>The dropped folders and their subfolders don't contain any supported files ({0}).</value>
+    <comment>{0} is the list of supported extensions, such as ".mkv" or ".mkv, .mka".</comment>
+  </data>
+  <data name="DropItemsWithoutPathTitleSingle" xml:space="preserve">
+    <value>Item not added</value>
+    <comment>Title of the dialog shown when one dropped item has no file system path.</comment>
+  </data>
+  <data name="DropItemsWithoutPathTitleMultiple" xml:space="preserve">
+    <value>Items not added</value>
+    <comment>Title of the dialog shown when several dropped items have no file system path.</comment>
+  </data>
+  <data name="DropItemsWithoutPathSingle" xml:space="preserve">
+    <value>One dropped item can't be added because the app can't open it directly, such as a folder on a phone or camera. Copy its files to this computer first, then drop them.</value>
+    <comment>Shown when one dropped item has no file system path, for example a folder on a phone or camera connected over USB. Network shares have a path and are added normally. Any other dropped files and folders are still added.</comment>
+  </data>
+  <data name="DropItemsWithoutPathMultiple" xml:space="preserve">
+    <value>{0} dropped items can't be added because the app can't open them directly, such as folders on a phone or camera. Copy their files to this computer first, then drop them.</value>
+    <comment>{0} is the number of skipped items, which have no file system path, for example folders on a phone or camera connected over USB. Any other dropped files and folders are still added.</comment>
+  </data>
+
   <data name="SettingsStrictnessMode.Header" xml:space="preserve"><value>Strictness mode</value></data>
   <data name="SettingsStrictnessMode.Description" xml:space="preserve">
     <value>Control how files with different track counts are handled during batch operations.</value>

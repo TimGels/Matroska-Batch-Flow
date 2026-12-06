@@ -79,6 +79,18 @@ public sealed partial class MainPage : Page
             await ShowDialogAsync().ConfigureAwait(true);
         });
 
+        WeakReferenceMessenger.Default.Register<NoFilesInFoldersMessage>(this, async (r, m) =>
+        {
+            _dialogQueue.Enqueue(m);
+            await ShowDialogAsync().ConfigureAwait(true);
+        });
+
+        WeakReferenceMessenger.Default.Register<DropItemsWithoutPathMessage>(this, async (r, m) =>
+        {
+            _dialogQueue.Enqueue(m);
+            await ShowDialogAsync().ConfigureAwait(true);
+        });
+
         // Clip navigation view content to the content host's bounds to prevent navigation transitions from overlapping other UI elements.
         ContentHost.SizeChanged += (s, e) =>
         {
@@ -118,6 +130,12 @@ public sealed partial class MainPage : Page
                     case ExceptionDialogMessage exceptionMessage:
                         await ShowDialogForMessageAsync(exceptionMessage, XamlRoot);
                         break;
+                    case NoFilesInFoldersMessage noFilesMessage:
+                        await ShowDialogForMessageAsync(NoFilesInFoldersDialog(noFilesMessage), XamlRoot);
+                        break;
+                    case DropItemsWithoutPathMessage withoutPathMessage:
+                        await ShowDialogForMessageAsync(DropItemsWithoutPathDialog(withoutPathMessage), XamlRoot);
+                        break;
                     default:
                         // Unknown message type.
                         Debug.WriteLine($"Unknown dialog message type: {message.GetType().FullName}");
@@ -147,6 +165,28 @@ public sealed partial class MainPage : Page
             XamlRoot = xamlRoot,
         }.ShowAsync();
     }
+
+    /// <summary>
+    /// Gets the dialog that explains that the dropped folders contain no files to add.
+    /// </summary>
+    /// <param name="message">The number of dropped folders and whether their subfolders were searched.</param>
+    /// <returns>The localized title and explanation.</returns>
+    private static DialogMessage NoFilesInFoldersDialog(NoFilesInFoldersMessage message)
+    {
+        var key = message.IncludedSubfolders ? "FolderDropNoFilesWithSubfolders" : "FolderDropNoFiles";
+        return new DialogMessage(
+            Get("FolderDropNoFilesTitle"),
+            Format(CountedKey(key, message.FolderCount), SupportedFormatText.Extensions));
+    }
+
+    /// <summary>
+    /// Gets the dialog that explains that dropped items without a file system path were not added.
+    /// </summary>
+    /// <param name="message">The number of skipped items.</param>
+    /// <returns>The localized title and explanation.</returns>
+    private static DialogMessage DropItemsWithoutPathDialog(DropItemsWithoutPathMessage message) => new(
+        Get(CountedKey("DropItemsWithoutPathTitle", message.ItemCount)),
+        Counted("DropItemsWithoutPath", message.ItemCount));
 
     /// <summary>
     /// Displays an exception dialog with full error details and options to copy, continue, or exit.

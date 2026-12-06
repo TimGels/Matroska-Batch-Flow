@@ -13,6 +13,9 @@ public partial class SettingsViewModel
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to save custom MkvPropedit path setting")]
     private partial void LogSaveCustomPathFailed(Exception ex);
 
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to save the include subfolders setting")]
+    private partial void LogSaveIncludeSubfoldersFailed(Exception ex);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to save strictness mode setting. Mode: {Mode}")]
     private partial void LogSaveStrictnessFailed(StrictnessMode mode, Exception ex);
 

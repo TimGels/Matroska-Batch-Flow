@@ -223,6 +223,30 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public void IncludeSubfolders_ShowsTheSavedValue_WithoutSavingIt()
+    {
+        _userSettingsValue.Input.IncludeSubfolders = true;
+
+        var viewModel = CreateViewModel();
+
+        Assert.True(viewModel.IncludeSubfolders);
+        _userSettings.DidNotReceive().UpdateAsync(Arg.Any<Action<UserSettings>>());
+    }
+
+    [Fact]
+    public void IncludeSubfolders_SavesTheChange()
+    {
+        _userSettings.UpdateAsync(Arg.Any<Action<UserSettings>>())
+            .Returns(Task.CompletedTask)
+            .AndDoes(call => call.Arg<Action<UserSettings>>()(_userSettingsValue));
+        var viewModel = CreateViewModel();
+
+        viewModel.IncludeSubfolders = true;
+
+        Assert.True(_userSettingsValue.Input.IncludeSubfolders);
+    }
+
+    [Fact]
     public async Task OpenSupportPageCommand_OpensSupportPageOnce()
     {
         // Arrange
