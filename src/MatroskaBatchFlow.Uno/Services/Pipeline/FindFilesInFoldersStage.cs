@@ -78,7 +78,7 @@ public sealed partial class FindFilesInFoldersStage(
                 var folderPaths = FolderFileFinder
                     .FindFiles(folder.FullName, SupportedFormat.Extensions, includeSubfolders, excludeHidden: false)
                     .ToList();
-                folderPaths.Sort(StringComparer.OrdinalIgnoreCase);
+                folderPaths.Sort(FolderFileFinder.PathOrder);
                 paths.AddRange(folderPaths);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

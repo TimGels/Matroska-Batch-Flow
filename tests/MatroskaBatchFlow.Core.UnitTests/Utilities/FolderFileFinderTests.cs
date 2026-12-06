@@ -88,6 +88,37 @@ public sealed class FolderFileFinderTests : IDisposable
         }
     }
 
+    [Fact(Skip = "Only Windows has a System attribute.", SkipUnless = nameof(IsWindows))]
+    public void FindFiles_SearchesTheFolderItself_EvenWithTheSystemAttribute_LikeADriveRoot()
+    {
+        var episode = CreateFile("episode 1.mkv");
+        var root = new DirectoryInfo(_root);
+        root.Attributes |= FileAttributes.System;
+
+        try
+        {
+            var found = FolderFileFinder.FindFiles(_root, MkvOnly, includeSubfolders: false, excludeHidden: false);
+
+            Assert.Equal(new[] { episode }, found);
+        }
+        finally
+        {
+            root.Attributes &= ~FileAttributes.System;
+        }
+    }
+
+    [Theory]
+    [InlineData("episode.mkv", "EPISODE.mkv")]
+    [InlineData("EPISODE.mkv", "episode.mkv")]
+    public void PathOrder_SortsNamesThatDifferOnlyInCase_TheSameWayInAnyOrder(string foundFirst, string foundSecond)
+    {
+        List<string> paths = ["b.mkv", foundFirst, "A.mkv", foundSecond];
+
+        paths.Sort(FolderFileFinder.PathOrder);
+
+        Assert.Equal(["A.mkv", "b.mkv", "EPISODE.mkv", "episode.mkv"], paths);
+    }
+
     private string CreateFile(string relativePath)
     {
         var path = Path.Combine(_root, relativePath);

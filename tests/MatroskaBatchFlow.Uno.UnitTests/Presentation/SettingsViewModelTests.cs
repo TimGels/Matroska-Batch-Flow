@@ -247,6 +247,27 @@ public class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task IncludeSubfolders_TurnedOnAndOffWhileASaveWaits_SavesOff()
+    {
+        // WritableJsonSettings runs an update only once no other settings write holds its lock.
+        var pendingUpdates = new List<Action<UserSettings>>();
+        var lockReleased = new TaskCompletionSource();
+        _userSettings.UpdateAsync(Arg.Any<Action<UserSettings>>())
+            .Returns(lockReleased.Task)
+            .AndDoes(call => pendingUpdates.Add(call.Arg<Action<UserSettings>>()));
+        var viewModel = CreateViewModel();
+
+        viewModel.IncludeSubfolders = true;
+        viewModel.IncludeSubfolders = false;
+        pendingUpdates.ForEach(update => update(_userSettingsValue));
+        lockReleased.SetResult();
+        await lockReleased.Task;
+
+        Assert.False(viewModel.IncludeSubfolders);
+        Assert.False(_userSettingsValue.Input.IncludeSubfolders);
+    }
+
+    [Fact]
     public async Task OpenSupportPageCommand_OpensSupportPageOnce()
     {
         // Arrange
