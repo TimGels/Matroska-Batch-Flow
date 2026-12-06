@@ -7,6 +7,11 @@ namespace MatroskaBatchFlow.Core.UnitTests.Utilities;
 /// <summary>
 /// Contains unit tests for the <see cref="FolderFileFinder"/> class.
 /// </summary>
+/// <remarks>
+/// These tests use the real file system, which treats hidden files, System folders and permissions differently on each
+/// platform, so CI also runs them on Linux and macOS.
+/// </remarks>
+[Trait("Category", "PlatformSpecific")]
 public sealed class FolderFileFinderTests : IDisposable
 {
     private static readonly string[] MkvOnly = [".mkv"];

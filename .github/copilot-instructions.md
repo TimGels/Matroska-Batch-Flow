@@ -50,6 +50,10 @@ dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests --filter-clas
 # Run a specific test class
 dotnet test --filter-class "*BatchConfigurationTests"
 
+# Run the unit tests whose behavior depends on the OS (CI also runs these on Linux and macOS)
+dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --filter-trait "Category=PlatformSpecific"
+dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests -p:EnableWindowsTargeting=true --filter-trait "Category=PlatformSpecific"
+
 # Generate TRX results and Cobertura coverage reports
 dotnet test --report-xunit-trx --coverlet --coverlet-output-format cobertura
 dotnet test tests/MatroskaBatchFlow.Uno.UnitTests/MatroskaBatchFlow.Uno.UnitTests.csproj
@@ -194,6 +198,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 - **Builder pattern** for test data construction (e.g., `MediaInfoResultBuilder`)
 - Builders marked with `[ExcludeFromCodeCoverage]`
 - Test classes organized to mirror source structure
+- Unit tests whose result depends on the OS (real file attributes, permissions, hidden dot files, or code that checks `OperatingSystem.IsWindows()`) get `[Trait("Category", "PlatformSpecific")]` on the class or method. Windows runs every test; the `platform-specific` CI job runs only these Core and Uno unit tests on Linux and macOS. Raise its `--minimum-expected-tests` counts when adding such tests (skipped tests do not count). Tests that fake `IPlatformService` for both platforms already run both branches on Windows and need no trait
 - Bundled binary compatibility tests scan two [synthetic Matroska fixtures](../tests/MatroskaBatchFlow.Uno.IntegrationTests/Fixtures/README.md) on Windows and Linux. Both have one video, two audio, and two subtitle tracks with the same metadata. One is written by FFmpeg, the other by mkvmerge, which adds padding, chapters and IETF language elements like most users' files. Windows also uses the bundled `mkvpropedit.exe` to edit the title, video track, and second audio and subtitle tracks. Rescanning verifies the edits and that neighboring tracks keep their metadata.
 
 ### Settings and Configuration

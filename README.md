@@ -234,6 +234,15 @@ dotnet test --project tests/MatroskaBatchFlow.Uno.IntegrationTests -p:EnableWind
 The MSBuild property allows the SDK to restore the solution's Windows targets; the tests and the second
 process run natively on the host OS. These checks cover local filesystems, not network shares or power loss.
 
+**Testing platform-specific behavior.** Some unit tests depend on the operating system, for example
+because they read real hidden files and folders. They have the `Category=PlatformSpecific` trait, and CI
+runs them on Linux and macOS as well as Windows. Run them with:
+
+```shell
+dotnet test --project tests/MatroskaBatchFlow.Core.UnitTests --filter-trait "Category=PlatformSpecific"
+dotnet test --project tests/MatroskaBatchFlow.Uno.UnitTests -p:EnableWindowsTargeting=true --filter-trait "Category=PlatformSpecific"
+```
+
 ## Contributing
 
 This is a personal project. While I'm open to contributions, whether one is accepted is up to me. I may decline a contribution even if there's nothing wrong with it, for example if it doesn't fit the project's direction, or for any other reason. When that happens, it isn't a judgment of your work.
