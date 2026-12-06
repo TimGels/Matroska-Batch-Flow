@@ -339,8 +339,10 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         {
             await _userSettings.UpdateAsync(settings =>
             {
+                // Write the toggle's current value, not the captured one. The save can wait behind another settings
+                // write, and a later change back to the saved value is skipped above, so only this save would run.
                 settings.Input ??= new UserSettings.InputSettings();
-                settings.Input.IncludeSubfolders = value;
+                settings.Input.IncludeSubfolders = IncludeSubfolders;
             });
         }
         catch (Exception ex)

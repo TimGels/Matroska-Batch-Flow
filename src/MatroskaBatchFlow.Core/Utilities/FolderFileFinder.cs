@@ -6,11 +6,22 @@ namespace MatroskaBatchFlow.Core.Utilities;
 public static class FolderFileFinder
 {
     /// <summary>
+    /// Gets the order in which found files are added: by path ignoring case, then by exact path. Names that differ only in
+    /// case, which case-sensitive file systems allow, therefore keep the same order whatever order they are found in.
+    /// </summary>
+    public static IComparer<string> PathOrder { get; } = Comparer<string>.Create((first, second) =>
+    {
+        var result = StringComparer.OrdinalIgnoreCase.Compare(first, second);
+        return result != 0 ? result : StringComparer.Ordinal.Compare(first, second);
+    });
+
+    /// <summary>
     /// Finds the files in a folder whose extension is allowed, optionally including its subfolders.
     /// </summary>
     /// <remarks>
-    /// Subfolders that cannot be read are skipped. System files and folders are always skipped, so searching a whole
-    /// drive does not add deleted files from its Recycle Bin.
+    /// Subfolders that cannot be read are skipped. System files and folders inside <paramref name="folderPath"/> are
+    /// always skipped, so searching a whole drive does not add deleted files from its Recycle Bin. The folder itself is
+    /// searched even when it has the System attribute, because drive roots such as <c>C:\</c> have it too.
     /// </remarks>
     /// <param name="folderPath">The folder to search.</param>
     /// <param name="allowedExtensions">The extensions to include, such as <c>.mkv</c>. Case is ignored.</param>
