@@ -23,7 +23,7 @@ public sealed record AdvisoryWarning(CriticalAdvisory Advisory, Uri? DetailsUri,
 }
 
 /// <summary>
-/// Last validated feed and retry state. Never persist a recommendation across application upgrades.
+/// Advisory-only feed and retry state. Never persist a recommendation across application upgrades.
 /// </summary>
 public sealed class UpdateCache
 {

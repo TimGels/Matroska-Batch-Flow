@@ -5,7 +5,7 @@ namespace MatroskaBatchFlow.Uno.Helpers;
 /// </summary>
 public static class ProjectLinks
 {
-    internal static Uri UpdateManifest { get; } = new("https://matroskabatchflow.com/updates/v1.json");
+    internal static Uri AdvisoryFeed { get; } = new("https://matroskabatchflow.com/advisories/v1.json");
     internal static Uri StoreListing { get; } = new("https://apps.microsoft.com/detail/9N7D1LQR2WP2");
 
     internal static Uri ReleasePage(Version version) =>

@@ -69,19 +69,85 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     };
 
     /// <summary>
-    /// Validates a complete website or cached manifest before it can replace known warnings.
+    /// Reads a saved snapshot, including combined manifests cached before the feeds were separated.
     /// </summary>
     /// <param name="json">The v1 manifest.</param>
     /// <returns>The validated manifest.</returns>
     /// <exception cref="JsonException">The manifest is incomplete, invalid or unsupported.</exception>
-    public static UpdateManifest Parse(string json)
+    public static UpdateManifest Parse(string json) => ParseCached(json, null);
+
+    /// <summary>
+    /// Validates a cached advisory snapshot, optionally retaining warnings if the candidate list is invalid.
+    /// </summary>
+    /// <param name="json">The cached response.</param>
+    /// <param name="reportInvalidReleases">Reports omitted candidates, or <see langword="null"/> for strict validation.</param>
+    /// <returns>The validated snapshot.</returns>
+    /// <exception cref="JsonException">The saved snapshot cannot be used.</exception>
+    public static UpdateManifest ParseCached(string json, Action<JsonException>? reportInvalidReleases)
     {
-        var manifest = JsonSerializer.Deserialize<UpdateManifest>(json, Options);
-        if (manifest is not { SchemaVersion: 1 } || !manifest.Releases.All(IsValidRelease))
-            throw new JsonException("Unsupported manifest or invalid release list.");
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("releases", out _))
+        {
+            var legacy = root.Deserialize<UpdateManifest>(Options)
+                ?? throw new JsonException("Missing cached manifest.");
+            ValidateAdvisories(legacy.SchemaVersion, legacy.Advisories);
+            ValidateReleases(legacy.Releases);
+            return legacy;
+        }
+
+        return ValidateFeed(root.Deserialize<AdvisoryFeed>(Options), reportInvalidReleases);
+    }
+
+    /// <summary>
+    /// Reads the dedicated advisory feed. A broken candidate list cannot suppress valid warnings.
+    /// </summary>
+    /// <param name="json">The v1 advisory response.</param>
+    /// <param name="reportInvalidReleases">Reports why no update can be recommended.</param>
+    /// <returns>The validated warnings and any usable release candidates.</returns>
+    /// <exception cref="JsonException">The warning snapshot is incomplete, invalid or unsupported.</exception>
+    public static UpdateManifest ParseAdvisoryFeed(string json, Action<JsonException> reportInvalidReleases) =>
+        ValidateFeed(JsonSerializer.Deserialize<AdvisoryFeed>(json, Options), reportInvalidReleases);
+
+    private static UpdateManifest ValidateFeed(AdvisoryFeed? feed, Action<JsonException>? reportInvalidReleases)
+    {
+        if (feed is null || !IsText(feed.Revision, 128))
+            throw new JsonException("Invalid advisory revision.");
+
+        ValidateAdvisories(feed.SchemaVersion, feed.Advisories);
+        ReleaseTarget[] releases;
+        try
+        {
+            if (feed.AvailableReleases.ValueKind == JsonValueKind.Undefined)
+                throw new JsonException("Missing available releases.");
+
+            releases = feed.AvailableReleases.Deserialize<ReleaseTarget[]>(Options)
+                ?? throw new JsonException("Invalid release list.");
+            ValidateReleases(releases);
+        }
+        // Never treat a partial response as confirmation that all warnings were withdrawn.
+        catch (JsonException ex) when (feed.Advisories.Length > 0 && reportInvalidReleases is not null)
+        {
+            reportInvalidReleases(ex);
+            releases = [];
+        }
+
+        return new UpdateManifest(feed.SchemaVersion, releases, feed.Advisories);
+    }
+
+    private static void ValidateReleases(ReleaseTarget[] releases)
+    {
+        if (!releases.All(IsValidRelease))
+            throw new JsonException("Invalid release list.");
+    }
+
+    private static void ValidateAdvisories(int schemaVersion, CriticalAdvisory[] advisories)
+    {
+        if (schemaVersion != 1)
+            throw new JsonException("Unsupported manifest.");
 
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var advisory in manifest.Advisories)
+        foreach (var advisory in advisories)
         {
             if (advisory is null || !IsText(advisory.Id, 80))
                 throw new JsonException(InvalidAdvisoryMessage);
@@ -93,9 +159,10 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             ValidateText(advisory);
             ValidateVersionRange(advisory);
         }
-
-        return manifest;
     }
+
+    private sealed record AdvisoryFeed(
+        int SchemaVersion, string Revision, CriticalAdvisory[] Advisories, JsonElement AvailableReleases = default);
 
     /// <summary>
     /// Finds the newest eligible release not affected by any active advisory.
@@ -131,6 +198,9 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             return false;
 
         if (!IsIdentifier(release.Framework) || !IsIdentifier(release.Distribution))
+            return false;
+
+        if (release.Channel is not (null or "stable" or "preview"))
             return false;
 
         return release.Installation is null || IsIdentifier(release.Installation);
