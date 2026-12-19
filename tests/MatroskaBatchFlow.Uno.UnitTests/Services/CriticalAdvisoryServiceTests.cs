@@ -3,6 +3,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 using MatroskaBatchFlow.Core.Models;
+using MatroskaBatchFlow.Uno.Contracts.Services;
 using MatroskaBatchFlow.Uno.Models;
 using MatroskaBatchFlow.Uno.Services;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -270,6 +271,78 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.False(saved.LastCheckFailed);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CheckAsync_UnsavedFeed_YieldsToAnInterveningRefresh(bool withdrawn)
+    {
+        using var initial = Create(Installer, new Transport { Body = EmptyFeed });
+        await initial.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        var transport = new Transport();
+        using var service = Create(Installer, transport, new FailingSave(Settings<UpdateCache>(), afterUpdate: true));
+        await service.CheckAsync();
+        Assert.Single(service.Warnings);
+
+        // A confirmed withdrawal has the same JSON as the snapshot before the failed save.
+        var newer = withdrawn ? EmptyFeed : FeedWith("advisories", "id", "A", risk => risk["message"] = "Updated risk");
+        using var other = Create(Installer, new Transport { Body = newer });
+        await other.CheckAsync();
+        await service.CheckAsync();
+
+        Assert.Equal(other.Warnings.Select(w => w.Advisory.Message), service.Warnings.Select(w => w.Advisory.Message));
+        Assert.Equal(1, transport.Requests);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task CheckAsync_CacheSaveFails_RetainsDownloadedWarningThroughOfflineRechecks(
+        bool afterUpdate, bool initialReadFails)
+    {
+        using var initial = Create(Installer, new Transport { Body = EmptyFeed });
+        await initial.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        var transport = new Transport();
+        var cache = new FailingSave(Settings<UpdateCache>(), afterUpdate) { FailRead = initialReadFails };
+        using var service = Create(Installer, transport, cache);
+
+        await service.CheckAsync();
+        Assert.NotNull(Assert.Single(service.Warnings).UpdateUri);
+        Assert.Equal(EmptyFeed, Settings<UpdateCache>().Value.ManifestJson);
+
+        var cleared = false;
+        service.WarningsChanged += (_, _) => cleared |= service.Warnings.Count == 0;
+        _clock.Now += TimeSpan.FromDays(1);
+        cache.FailRead = false;
+        transport.Body = null;
+        await service.CheckAsync();
+        Assert.Equal(2, transport.Requests);
+        Assert.Null(Assert.Single(service.Warnings).UpdateUri);
+        await service.CheckAsync();
+        Assert.Equal("A", Assert.Single(service.Warnings).Advisory.Id);
+        Assert.False(cleared);
+    }
+
+    [Fact]
+    public async Task CheckAsync_OfflineRecheckCannotReadSnapshot_DoesNotMistakeOldFeedForARefresh()
+    {
+        using var initial = Create(Installer, new Transport { Body = EmptyFeed });
+        await initial.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        var cache = new FailingSave(Settings<UpdateCache>(), afterUpdate: true);
+        var transport = new Transport();
+        using var service = Create(Installer, transport, cache);
+        await service.CheckAsync();
+
+        cache.FailRead = true;
+        transport.Body = null;
+        await service.CheckAsync();
+
+        Assert.Equal("A", Assert.Single(service.Warnings).Advisory.Id);
+    }
+
     [Fact]
     public async Task CheckAsync_InvalidManifestSavedDuringAFailedCheck_KeepsKnownRiskAcrossChecks()
     {
@@ -433,12 +506,39 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         return feed.ToJsonString();
     }
 
-    private CriticalAdvisoryService Create(ReleaseTarget installed, Transport? transport = null) =>
-        new(Settings<UserSettings>(), Settings<UpdateCache>(), installed,
+    private CriticalAdvisoryService Create(
+        ReleaseTarget installed, Transport? transport = null, ISnapshotStore<UpdateCache>? cache = null) =>
+        new(Settings<UserSettings>(), cache ?? Settings<UpdateCache>(), installed,
             transport ?? new Transport(), _clock, NullLogger<CriticalAdvisoryService>.Instance);
 
     private WritableJsonSettings<T> Settings<T>() where T : class, new() =>
         new(NullLogger<WritableJsonSettings<T>>.Instance, Path.Combine(_directory, $"{typeof(T).Name}.json"));
+
+    private sealed class FailingSave(ISnapshotStore<UpdateCache> store, bool afterUpdate) : ISnapshotStore<UpdateCache>
+    {
+        private bool _failed;
+
+        public bool FailRead { get; set; }
+        public UpdateCache Value => store.Value;
+
+        public Task<UpdateCache> ReadSnapshotAsync() => FailRead
+            ? Task.FromException<UpdateCache>(new IOException("Cache busy"))
+            : store.ReadSnapshotAsync();
+
+        public Task UpdateSnapshotAsync(Action<UpdateCache> update)
+        {
+            if (_failed)
+                return store.UpdateSnapshotAsync(update);
+
+            _failed = true;
+            if (afterUpdate)
+            {
+                update(Value);
+            }
+
+            throw new IOException("Cache unavailable");
+        }
+    }
 
     private sealed class UiContext(BlockingCollection<Action> callbacks) : SynchronizationContext
     {

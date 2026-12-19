@@ -24,6 +24,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
     private readonly Lock _stateLock = new();
     private CancellationTokenSource? _pending;
     private UpdateManifest? _lastValidManifest;
+    private CacheStamp? _unsavedAgainst;
 
     /// <summary>
     /// Initializes the checker on the UI thread so warning changes return to its synchronization context.
@@ -92,7 +93,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
             return save;
         }
 
-        return Task.WhenAll(save, PublishAsync(null, allowLinks: false, refreshToken: null));
+        return Task.WhenAll(save, PublishAsync(null, refreshToken: null));
     }
 
     /// <inheritdoc />
@@ -121,7 +122,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
 
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
-        UpdateCache cache;
+        UpdateCache? cache = null;
         try
         {
             cache = await _cache.ReadSnapshotAsync();
@@ -129,16 +130,16 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogCacheReadFailed(ex);
-            cache = new UpdateCache();
         }
 
         if (cancellationToken.IsCancellationRequested)
             return;
 
-        var cached = ReadCache(cache.ManifestJson);
-        var refreshDue = IsRefreshDue(cache, cached);
+        var (cached, original) = ReadCurrentManifest(cache);
+        var refreshDue = cache is null || IsRefreshDue(cache, cached);
+        var allowLinks = !refreshDue && cache is { LastCheckFailed: false };
 
-        await PublishAsync(cached, allowLinks: !refreshDue && !cache.LastCheckFailed, cancellationToken);
+        await PublishAsync(new CheckResult(cached, allowLinks), cancellationToken);
         if (!refreshDue || cancellationToken.IsCancellationRequested)
             return;
 
@@ -146,8 +147,33 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
         if (cancellationToken.IsCancellationRequested)
             return;
 
-        var accepted = await SaveCheckAsync(cache, refresh, cancellationToken);
-        await PublishAsync(accepted.Manifest, accepted.AllowLinks, cancellationToken);
+        var accepted = await SaveCheckAsync(original, refresh, cancellationToken);
+        await PublishAsync(accepted, cancellationToken);
+    }
+
+    private (UpdateManifest? Manifest, CacheStamp Original) ReadCurrentManifest(UpdateCache? cache)
+    {
+        CacheStamp? unsavedAgainst;
+        lock (_stateLock)
+        {
+            unsavedAgainst = _unsavedAgainst;
+        }
+
+        // The store can pass the same mutable snapshot to its update delegate.
+        var snapshot = cache ?? _cache.Value;
+        var original = new CacheStamp(snapshot.ManifestJson, snapshot.LastAttemptUtc, snapshot.LastCheckFailed);
+        if (cache is null)
+            return (null, unsavedAgainst ?? original);
+
+        if (unsavedAgainst is not { } previous)
+            return (ReadCache(cache.ManifestJson), original);
+
+        // Neither an unchanged snapshot nor a failed read supersedes our unsaved download.
+        if (!HasInterveningFeed(previous, cache))
+            return (null, previous);
+
+        var current = ReadCache(cache.ManifestJson);
+        return current is null ? (null, previous) : (current, original);
     }
 
     private bool IsRefreshDue(UpdateCache cache, UpdateManifest? manifest)
@@ -187,10 +213,10 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
         }
     }
 
-    private async Task<(UpdateManifest? Manifest, bool AllowLinks)> SaveCheckAsync(
-        UpdateCache original, (UpdateManifest Manifest, string Json)? refresh, CancellationToken cancellationToken)
+    private async Task<CheckResult> SaveCheckAsync(
+        CacheStamp original, (UpdateManifest Manifest, string Json)? refresh, CancellationToken cancellationToken)
     {
-        (UpdateManifest? Manifest, bool AllowLinks) accepted = (null, false);
+        CheckResult? intervening = null;
         try
         {
             await _cache.UpdateSnapshotAsync(state =>
@@ -201,7 +227,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
                 // Another instance may have published a warning or withdrawal while this request was in flight.
                 if (HasInterveningFeed(original, state) && ReadCache(state.ManifestJson) is { } current)
                 {
-                    accepted = (current, !state.LastCheckFailed && !IsRefreshDue(state, current));
+                    intervening = new CheckResult(current, !state.LastCheckFailed && !IsRefreshDue(state, current));
                     return;
                 }
 
@@ -210,19 +236,20 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
                 if (refresh is { } downloaded)
                 {
                     state.ManifestJson = downloaded.Json;
-                    accepted = (downloaded.Manifest, true);
                 }
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             LogCacheSaveFailed(ex);
+            if (intervening is null && refresh is { } downloaded)
+                return new CheckResult(downloaded.Manifest, AllowLinks: true, UnsavedAgainst: original);
         }
 
-        return accepted;
+        return intervening ?? new CheckResult(refresh?.Manifest, refresh is not null);
     }
 
-    private static bool HasInterveningFeed(UpdateCache original, UpdateCache current)
+    private static bool HasInterveningFeed(CacheStamp original, UpdateCache current)
     {
         if (current.ManifestJson != original.ManifestJson)
             return true;
@@ -267,7 +294,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
             item, allowLinks ? ProjectLinks.AdvisoryDetails(item.DetailsUrl) : null, version, update)).ToArray();
     }
 
-    private Task PublishAsync(UpdateManifest? manifest, bool allowLinks, CancellationToken? refreshToken)
+    private Task PublishAsync(CheckResult? result, CancellationToken? refreshToken)
     {
         void Publish()
         {
@@ -281,8 +308,13 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
                     return;
 
                 // Only a validated manifest (including an empty one) can replace known risks.
-                _lastValidManifest = manifest ?? _lastValidManifest;
-                var warnings = Enabled ? Evaluate(_lastValidManifest, allowLinks) : [];
+                if (result?.Manifest is { } manifest)
+                {
+                    _lastValidManifest = manifest;
+                    _unsavedAgainst = result.UnsavedAgainst;
+                }
+
+                var warnings = Enabled ? Evaluate(_lastValidManifest, result?.AllowLinks == true) : [];
                 if (Warnings.SequenceEqual(warnings))
                     return;
 
@@ -310,4 +342,8 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
 
         _client.Dispose();
     }
+
+    private readonly record struct CacheStamp(string? ManifestJson, DateTimeOffset? LastAttemptUtc, bool LastCheckFailed);
+
+    private sealed record CheckResult(UpdateManifest? Manifest, bool AllowLinks, CacheStamp? UnsavedAgainst = null);
 }
