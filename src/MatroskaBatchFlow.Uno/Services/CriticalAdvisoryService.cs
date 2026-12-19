@@ -184,6 +184,12 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
         }
 
         var accepted = await SaveCheckAsync(original, refresh, cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            LogRefreshCanceled();
+            return;
+        }
+
         await PublishAsync(accepted, cancellationToken);
     }
 
