@@ -11,6 +11,9 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// <summary>
 /// Shares a bounded startup request and retains validated warnings when the website is unavailable.
 /// </summary>
+/// <remarks>
+/// Check outcomes are logged at Information, with refresh failure exceptions at Debug.
+/// </remarks>
 public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, IDisposable
 {
     private readonly IWritableSettings<UserSettings> _settings;
@@ -104,7 +107,13 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
         Task check;
         lock (_stateLock)
         {
-            if (!Enabled || !PendingCheck.IsCompleted)
+            if (!Enabled)
+            {
+                LogCheckDisabled();
+                return PendingCheck;
+            }
+
+            if (!PendingCheck.IsCompleted)
                 return PendingCheck;
 
             _pending?.Dispose();
@@ -140,12 +149,39 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
         var allowLinks = !refreshDue && cache is { LastCheckFailed: false };
 
         await PublishAsync(new CheckResult(cached, allowLinks), cancellationToken);
-        if (!refreshDue || cancellationToken.IsCancellationRequested)
-            return;
-
-        var refresh = await DownloadManifestAsync(cancellationToken);
         if (cancellationToken.IsCancellationRequested)
             return;
+
+        if (!refreshDue)
+        {
+            if (cache?.LastCheckFailed == true)
+            {
+                LogRetryDeferred();
+            }
+            else
+            {
+                LogCacheCurrent();
+            }
+
+            return;
+        }
+
+        LogRefreshStarted();
+        var refresh = await DownloadManifestAsync(cancellationToken);
+        if (cancellationToken.IsCancellationRequested)
+        {
+            LogRefreshCanceled();
+            return;
+        }
+
+        if (refresh is { } downloaded)
+        {
+            LogFeedReceived(downloaded.Manifest.Advisories.Length);
+        }
+        else
+        {
+            LogRefreshFailed();
+        }
 
         var accepted = await SaveCheckAsync(original, refresh, cancellationToken);
         await PublishAsync(accepted, cancellationToken);

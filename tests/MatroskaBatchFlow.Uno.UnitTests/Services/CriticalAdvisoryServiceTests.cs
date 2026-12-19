@@ -6,6 +6,7 @@ using MatroskaBatchFlow.Core.Models;
 using MatroskaBatchFlow.Uno.Contracts.Services;
 using MatroskaBatchFlow.Uno.Models;
 using MatroskaBatchFlow.Uno.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MatroskaBatchFlow.Uno.UnitTests.Services;
@@ -38,6 +39,24 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     private static readonly ReleaseTarget Installer = new(new Version(1, 2, 1), "windows", "x64", "winappsdk", "direct", "installer");
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public async Task CheckAsync_LogsAnEmptyFeedAndARecentCacheHitAtInformation()
+    {
+        var logger = new InformationLogger();
+        var transport = new Transport { Body = EmptyFeed };
+        using var service = Create(Installer, transport, logger: logger);
+
+        await service.CheckAsync();
+        await service.CheckAsync();
+
+        Assert.Equal(1, transport.Requests);
+        Assert.Equal([
+            "Checking for critical advisories.",
+            "Critical advisory feed received with 0 advisories.",
+            "Critical advisory refresh skipped: the cached feed is still current."
+        ], logger.Messages);
+    }
 
     [Fact]
     public async Task CheckAsync_FromWorker_PublishesCachedFreshAndClearedWarningsOnTheUiThread()
@@ -256,10 +275,19 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
               {"id":"old","title":"Risk","message":"Avoid editing","affectedFrom":"1.2.0"}
             ]}
             """);
+        var logger = new InformationLogger();
         var transport = new Transport { Body = null };
-        using var service = Create(Installer, transport);
+        using var service = Create(Installer, transport, logger: logger);
         await service.CheckAsync();
         Assert.Equal("old", Assert.Single(service.Warnings).Advisory.Id);
+
+        await service.CheckAsync();
+        Assert.Equal(1, transport.Requests);
+        Assert.Equal([
+            "Checking for critical advisories.",
+            "Critical advisory refresh failed. Keeping any previously validated warnings.",
+            "Critical advisory refresh skipped: waiting to retry after a previous failure."
+        ], logger.Messages);
 
         _clock.Now += TimeSpan.FromHours(2);
         transport.Body = EmptyFeed;
@@ -527,8 +555,9 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_OptOutCancelsSharedCheckAndSurvivesRestart()
     {
+        var logger = new InformationLogger();
         var transport = new Transport { Hold = true };
-        using var service = Create(Installer, transport);
+        using var service = Create(Installer, transport, logger: logger);
         var first = service.CheckAsync();
         Assert.Same(first, service.CheckAsync());
         await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -538,10 +567,16 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Empty(service.Warnings);
 
         var next = new Transport();
-        using var restarted = Create(Installer, next);
+        using var restarted = Create(Installer, next, logger: logger);
         await restarted.CheckAsync();
         Assert.False(restarted.Enabled);
         Assert.Equal(0, next.Requests);
+        Assert.Equal([
+            "Checking for critical advisories.",
+            "Critical advisory refresh canceled.",
+            "Critical advisory check skipped: checks are disabled."
+        ], logger.Messages);
+
         await restarted.SetEnabledAsync(true);
         await restarted.PendingCheck;
         Assert.Single(restarted.Warnings);
@@ -558,12 +593,31 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     }
 
     private CriticalAdvisoryService Create(
-        ReleaseTarget installed, Transport? transport = null, ISnapshotStore<UpdateCache>? cache = null) =>
+        ReleaseTarget installed, Transport? transport = null, ISnapshotStore<UpdateCache>? cache = null,
+        ILogger<CriticalAdvisoryService>? logger = null) =>
         new(Settings<UserSettings>(), cache ?? Settings<UpdateCache>(), installed,
-            transport ?? new Transport(), _clock, NullLogger<CriticalAdvisoryService>.Instance);
+            transport ?? new Transport(), _clock, logger ?? NullLogger<CriticalAdvisoryService>.Instance);
 
     private WritableJsonSettings<T> Settings<T>() where T : class, new() =>
         new(NullLogger<WritableJsonSettings<T>>.Instance, Path.Combine(_directory, $"{typeof(T).Name}.json"));
+
+    private sealed class InformationLogger : ILogger<CriticalAdvisoryService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel is >= LogLevel.Information and < LogLevel.None;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(logLevel))
+            {
+                Messages.Add(formatter(state, exception));
+            }
+        }
+    }
 
     private sealed class FailingSave(ISnapshotStore<UpdateCache> store, bool afterUpdate) : ISnapshotStore<UpdateCache>
     {
