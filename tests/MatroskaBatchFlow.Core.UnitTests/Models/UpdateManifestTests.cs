@@ -31,6 +31,20 @@ public sealed class UpdateManifestTests
     }
 
     [Fact]
+    public void Recommend_DirectMsix_RequiresAnExplicitMsixRelease()
+    {
+        var installed = new ReleaseTarget(new Version(1, 0, 0), "windows", "x64", "winappsdk", "direct", "msix");
+        var shared = installed with { Version = new Version(1, 2, 0), Installation = null };
+        var store = installed with { Version = shared.Version, Distribution = "microsoftStore" };
+        var manifest = new UpdateManifest(1, [shared, store], []);
+        Assert.Null(manifest.Recommend(installed));
+
+        var msix = installed with { Version = new Version(1, 1, 0) };
+        var withMsix = manifest with { Releases = [shared, store, msix] };
+        Assert.Equal(msix.Version, withMsix.Recommend(installed));
+    }
+
+    [Fact]
     public void Recommend_ConsidersOnlyCompatibleReleasesAndApplicableRisks()
     {
         var installed = new ReleaseTarget(new Version(1, 0, 0), "windows", "x64", "skia", "direct", "standalone");

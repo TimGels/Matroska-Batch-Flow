@@ -27,7 +27,16 @@ public sealed record ReleaseTarget(
         && Architecture == installed.Architecture
         && Framework == installed.Framework
         && Distribution == installed.Distribution
-        && (Installation is null || Installation == installed.Installation);
+        && SupportsInstallation(installed);
+
+    private bool SupportsInstallation(ReleaseTarget installed)
+    {
+        if (Installation is not null)
+            return Installation == installed.Installation;
+
+        // The shared direct download offers the installer and ZIP, not a sideloaded MSIX.
+        return installed is not { Distribution: "direct", Installation: "msix" };
+    }
 }
 
 /// <summary>

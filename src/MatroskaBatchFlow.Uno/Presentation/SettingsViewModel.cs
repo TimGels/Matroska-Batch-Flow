@@ -26,6 +26,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     private readonly IExternalLinkService _externalLinkService;
     private readonly IBatchHistoryService _batchHistory;
     private readonly ICriticalAdvisoryService _advisories;
+    private int _advisoryPreferenceSaveVersion;
     private readonly SemaphoreSlim _historyLimitLock = new(1, 1);
     private bool _suppressBatchHistoryLimitChanged;
     private int _batchHistoryLimitEditVersion;
@@ -105,6 +106,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
 
     private async Task SaveAdvisoryPreferenceAsync(bool enabled)
     {
+        var saveVersion = ++_advisoryPreferenceSaveVersion;
         AdvisoryPreferenceSaveFailed = false;
         try
         {
@@ -113,7 +115,10 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             LogSaveAdvisoryPreferenceFailed(ex);
-            AdvisoryPreferenceSaveFailed = CheckForCriticalAdvisories == enabled;
+            if (saveVersion == _advisoryPreferenceSaveVersion)
+            {
+                AdvisoryPreferenceSaveFailed = true;
+            }
         }
     }
 

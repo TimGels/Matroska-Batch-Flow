@@ -59,17 +59,28 @@ public partial class WritableJsonSettings<T> : IWritableSettings<T>, ISnapshotSt
     /// </summary>
     public string FilePath => _filePath;
 
+    async Task<T> ISnapshotStore<T>.ReadSnapshotAsync()
+    {
+        using var fileLock = await FileLock.AcquireAsync(_filePath);
+        _value = Load();
+        return _value;
+    }
+
     async Task ISnapshotStore<T>.UpdateSnapshotAsync(Action<T> update)
     {
         await _lock.WaitAsync();
         try
         {
             using var fileLock = await FileLock.AcquireAsync(_filePath);
-            var (_, saved) = await ReadSavedObjectAsync();
+            var (original, saved) = await ReadSavedObjectAsync();
             var snapshot = saved ?? _value;
             update(snapshot);
             _value = snapshot;
-            await WriteAsync(JsonSerializer.SerializeToNode(snapshot, SerializerOptions)!.AsObject());
+            var updated = JsonSerializer.SerializeToNode(snapshot, SerializerOptions)!.AsObject();
+            if (!JsonNode.DeepEquals(original, updated))
+            {
+                await WriteAsync(updated);
+            }
         }
         finally
         {

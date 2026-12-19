@@ -30,6 +30,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         }
         """;
 
+    private const string EmptyFeed = """{"schemaVersion":1,"advisories":[],"releases":[]}""";
     private readonly string _directory = Directory.CreateTempSubdirectory("mbf-advisories-").FullName;
     private readonly Clock _clock = new();
     private static readonly ReleaseTarget Installer = new(new Version(1, 2, 1), "windows", "x64", "winappsdk", "direct", "installer");
@@ -205,7 +206,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Null(warning.UpdateUri);
         Assert.Null(warning.DetailsUri);
 
-        transport.Body = """{"schemaVersion":1,"advisories":[],"releases":[]}""";
+        transport.Body = EmptyFeed;
         _clock.Now += TimeSpan.FromMinutes(119);
         await service.CheckAsync();
         Assert.Equal(1, transport.Requests);
@@ -219,44 +220,114 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     public async Task CheckAsync_SuccessAfterAnotherInstancesFailure_RestoresLinksAndNormalInterval()
     {
         using var offline = Create(Installer, new Transport { Body = null });
-        using var online = Create(Installer);
+        var transport = new Transport { Hold = true };
+        using var online = Create(Installer, transport);
+        var refresh = online.CheckAsync();
+        await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
         await offline.CheckAsync();
         _clock.Now += TimeSpan.FromMinutes(1);
-        await online.CheckAsync();
+        transport.Resume.SetResult();
+        await refresh;
 
         _clock.Now += TimeSpan.FromHours(2);
-        var transport = new Transport();
-        using var restarted = Create(Installer, transport);
+        var next = new Transport();
+        using var restarted = Create(Installer, next);
         await restarted.CheckAsync();
 
-        Assert.Equal(0, transport.Requests);
+        Assert.Equal(0, next.Requests);
         Assert.NotNull(Assert.Single(restarted.Warnings).UpdateUri);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task CheckAsync_DelayedResponse_OnlyPublishesTheOtherInstancesNewerSnapshot(
+        bool withdrawn, bool failed)
+    {
+        var previous = withdrawn ? Feed : EmptyFeed;
+        var delayed = new Transport { Hold = true, Body = failed ? null : previous };
+
+        using var slow = Create(Installer, delayed);
+        var counts = new List<int>();
+        slow.WarningsChanged += (_, _) => counts.Add(slow.Warnings.Count);
+        var pending = slow.CheckAsync();
+        await delayed.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+        using var fast = Create(Installer, new Transport { Body = withdrawn ? EmptyFeed : Feed });
+        await fast.CheckAsync();
+        var accepted = Settings<UpdateCache>().Value;
+        _clock.Now += TimeSpan.FromMinutes(1);
+        delayed.Resume.SetResult();
+        await pending;
+
+        Assert.Equal(fast.Warnings.Select(w => w.Advisory.Id), slow.Warnings.Select(w => w.Advisory.Id));
+        Assert.Equal(fast.Warnings.Select(w => w.UpdateUri), slow.Warnings.Select(w => w.UpdateUri));
+        Assert.Equal(withdrawn ? Array.Empty<int>() : [1], counts);
+        var saved = Settings<UpdateCache>().Value;
+        Assert.Equal(accepted.ManifestJson, saved.ManifestJson);
+        Assert.Equal(accepted.LastAttemptUtc, saved.LastAttemptUtc);
+        Assert.False(saved.LastCheckFailed);
+    }
+
     [Fact]
-    public async Task CheckAsync_FailureAfterAnotherInstancesSuccess_RetainsTheLatestWarningWithoutLinks()
+    public async Task CheckAsync_InvalidManifestSavedDuringAFailedCheck_KeepsKnownRiskAcrossChecks()
     {
         using var initial = Create(Installer);
         await initial.CheckAsync();
         _clock.Now += TimeSpan.FromDays(1);
-        using var offline = Create(Installer, new Transport { Body = null });
-        using var online = Create(Installer, new Transport
-        {
-            Body = FeedWith("advisories", "id", "A", risk => risk["message"] = "Corrected warning")
-        });
+        var transport = new Transport { Hold = true, Body = null };
+        using var offline = Create(Installer, transport);
+        var pending = offline.CheckAsync();
+        await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await Settings<UpdateCache>().UpdateAsync(cache =>
+            cache.ManifestJson = """{"schemaVersion":2,"advisories":[],"releases":[]}""");
+        transport.Resume.SetResult();
+        await pending;
 
-        await online.CheckAsync();
-        _clock.Now += TimeSpan.FromMinutes(1);
+        Assert.Equal("A", Assert.Single(offline.Warnings).Advisory.Id);
         await offline.CheckAsync();
-        Assert.Equal("Corrected warning", Assert.Single(offline.Warnings).Advisory.Message);
+        Assert.Null(Assert.Single(offline.Warnings).UpdateUri);
+        Assert.Equal(1, transport.Requests);
+    }
 
+    [Fact]
+    public async Task SetEnabledAsync_Reenabling_ReloadsAnotherInstancesWithdrawalBeforeShowingWarnings()
+    {
         var transport = new Transport();
-        using var restarted = Create(Installer, transport);
-        await restarted.CheckAsync();
-        Assert.Equal(0, transport.Requests);
-        var warning = Assert.Single(restarted.Warnings);
-        Assert.Equal("Corrected warning", warning.Advisory.Message);
-        Assert.Null(warning.UpdateUri);
+        using var service = Create(Installer, transport);
+        await service.CheckAsync();
+        using var other = Create(Installer, new Transport { Body = EmptyFeed });
+        await service.SetEnabledAsync(false);
+        _clock.Now += TimeSpan.FromDays(1);
+        await other.CheckAsync();
+
+        var notifications = 0;
+        service.WarningsChanged += (_, _) => notifications++;
+        await service.SetEnabledAsync(true);
+        await service.PendingCheck;
+
+        Assert.Equal(0, notifications);
+        Assert.Empty(service.Warnings);
+        Assert.Equal(1, transport.Requests);
+    }
+
+    [Fact]
+    public async Task SetEnabledAsync_Reenabling_UsesThePersistedFailureRetryInterval()
+    {
+        var transport = new Transport();
+        using var service = Create(Installer, transport);
+        await service.CheckAsync();
+        await service.SetEnabledAsync(false);
+        await Settings<UpdateCache>().UpdateAsync(cache => cache.LastCheckFailed = true);
+        _clock.Now += TimeSpan.FromHours(2);
+        transport.Body = EmptyFeed;
+
+        await service.SetEnabledAsync(true);
+        await service.PendingCheck;
+
+        Assert.Equal(2, transport.Requests);
+        Assert.Empty(service.Warnings);
     }
 
     [Fact]
@@ -268,7 +339,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         var transport = new Transport
         {
             Hold = true,
-            Body = """{"schemaVersion":1,"advisories":[],"releases":[]}"""
+            Body = EmptyFeed
         };
         using var service = Create(Installer, transport);
 
@@ -283,6 +354,50 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         await refresh;
         Assert.Empty(service.Warnings);
         Assert.Equal(1, transport.Requests);
+    }
+
+    [Fact]
+    public async Task CheckAsync_CachedWarningSubscriber_JoinsTheRefreshAlreadyStarting()
+    {
+        using var initial = Create(Installer);
+        await initial.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        var transport = new Transport { Hold = true };
+        using var service = Create(Installer, transport);
+        Task? joined = null;
+        service.WarningsChanged += (_, _) => joined ??= service.CheckAsync();
+
+        var refresh = service.CheckAsync();
+        await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        transport.Resume.SetResult();
+        await refresh;
+
+        Assert.Same(refresh, joined);
+        Assert.Equal(1, transport.Requests);
+    }
+
+    [Fact]
+    public async Task CheckAsync_ConcurrentWorkers_ShareOneCancelableRefresh()
+    {
+        var transport = new Transport { Hold = true };
+        using var service = Create(Installer, transport);
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var workers = Enumerable.Range(0, 8).Select(_ => Task.Run(async () =>
+        {
+            await start.Task;
+            return service.CheckAsync();
+        }, TestContext.Current.CancellationToken)).ToArray();
+
+        start.SetResult();
+        var checks = await Task.WhenAll(workers);
+        await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await service.SetEnabledAsync(false);
+        transport.Resume.SetResult();
+        await Task.WhenAll(checks);
+
+        Assert.All(checks, check => Assert.Same(checks[0], check));
+        Assert.Equal(1, transport.Requests);
+        Assert.Empty(service.Warnings);
     }
 
     [Fact]
