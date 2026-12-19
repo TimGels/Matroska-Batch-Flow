@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MatroskaBatchFlow.Core.Models;
 
 namespace MatroskaBatchFlow.Core.UnitTests.Models;
@@ -97,6 +98,57 @@ public sealed class UpdateManifestTests
         Assert.False(risk.Affects(installed));
         Assert.Equal(canRecommend ? next.Version : null, manifest.Recommend(installed));
     }
+
+    [Theory]
+    [InlineData("stable")]
+    [InlineData("preview")]
+    [InlineData(null)]
+    public void Parse_AcceptsKnownOrOmittedReleaseChannel(string? channel)
+    {
+        var feed = CreateAdvisoryFeed();
+        if (channel is not null)
+        {
+            feed["availableReleases"]![0]!["channel"] = channel;
+        }
+
+        var manifest = UpdateManifest.Parse(feed.ToJsonString());
+        Assert.Equal(channel, Assert.Single(manifest.Releases).Channel);
+    }
+
+    [Theory]
+    [InlineData("nightly")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void ParseAdvisoryFeed_InvalidChannelPreservesWarningsButCannotConfirmWithdrawal(string? channel)
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["availableReleases"]![0]!["channel"] = channel;
+        var json = feed.ToJsonString();
+        Assert.Throws<JsonException>(() => UpdateManifest.Parse(json));
+
+        var errors = new List<JsonException>();
+        var manifest = UpdateManifest.ParseAdvisoryFeed(json, errors.Add);
+        Assert.Single(errors);
+        Assert.Equal("A", Assert.Single(manifest.Advisories).Id);
+        var installed = new ReleaseTarget(new Version(1, 0, 0), "windows", "x64", "winappsdk", "direct", "installer");
+        Assert.Null(manifest.Recommend(installed));
+
+        feed["advisories"]!.AsArray().Clear();
+        Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
+    }
+
+    private static JsonObject CreateAdvisoryFeed() => JsonNode.Parse("""
+        {
+          "schemaVersion": 1,
+          "revision": "123",
+          "availableReleases": [{
+            "version":"1.1.0", "platform":"windows", "architecture":"x64", "framework":"winappsdk", "distribution":"direct"
+          }],
+          "advisories": [{
+            "id":"A", "title":"Risk", "message":"Example", "affectedFrom":"1.0.0", "fixedVersion":"1.1.0"
+          }]
+        }
+        """)!.AsObject();
 
     [Theory]
     [InlineData("null")]
