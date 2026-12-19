@@ -30,7 +30,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
     /// Initializes the checker on the UI thread so warning changes return to its synchronization context.
     /// </summary>
     /// <param name="settings">User preferences.</param>
-    /// <param name="cache">Shared website manifest cache.</param>
+    /// <param name="cache">Advisory snapshot shared by application instances.</param>
     /// <param name="installed">Running build and installation method.</param>
     /// <param name="handler">Transport owned by the checker.</param>
     /// <param name="clock">Clock for successful check and failure retry intervals.</param>
@@ -196,9 +196,9 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
             // Even the synchronous part of proxy discovery and HTTP setup must stay off the UI thread.
             return await Task.Run(async () =>
             {
-                var bytes = await _client.GetByteArrayAsync(ProjectLinks.UpdateManifest, cancellationToken);
+                var bytes = await _client.GetByteArrayAsync(ProjectLinks.AdvisoryFeed, cancellationToken);
                 var json = new UTF8Encoding(false, true).GetString(bytes);
-                return (UpdateManifest.Parse(json), json);
+                return (UpdateManifest.ParseAdvisoryFeed(json, LogInvalidReleases), json);
             }, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -268,7 +268,7 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
 
         try
         {
-            return UpdateManifest.Parse(json);
+            return UpdateManifest.ParseCached(json, LogInvalidReleases);
         }
         catch (JsonException ex)
         {

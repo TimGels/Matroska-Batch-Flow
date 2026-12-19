@@ -11,6 +11,9 @@ public sealed partial class CriticalAdvisoryService
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the critical advisory cache.")]
     private partial void LogCacheSaveFailed(Exception ex);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignoring an invalid cached update manifest.")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Invalid advisory release candidates. Showing warnings without update recommendations.")]
+    private partial void LogInvalidReleases(Exception ex);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Ignoring an invalid cached advisory feed.")]
     private partial void LogCacheInvalid(Exception ex);
 }

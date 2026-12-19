@@ -17,7 +17,8 @@ public sealed class UpdateManifestTests
         var manifest = UpdateManifest.Parse("""
             {
               "schemaVersion": 1,
-              "releases": [],
+              "revision": "123",
+              "availableReleases": [],
               "advisories": [{
                 "id":"A", "title":"Risk", "message":"Example", "affectedFrom":"1.0.0", "affectedBefore":"1.1.0",
                 "affectedTargets":[{"platform":"linux","architecture":"x64","framework":"skia"},{"distribution":"microsoftStore"}]
@@ -110,7 +111,7 @@ public sealed class UpdateManifestTests
     {
         var json = $$"""
             {
-              "schemaVersion":1,"releases":[],
+              "schemaVersion":1,"revision":"123","availableReleases":[],
               "advisories":[{"id":"A","title":"Risk","message":"Example","affectedFrom":"1.0.0","affectedTargets":{{targets}} }]
             }
             """;

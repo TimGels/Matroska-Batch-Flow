@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace MatroskaBatchFlow.Core.Models;
@@ -15,6 +16,12 @@ public sealed record ReleaseTarget(
     Version Version, string Platform, string Architecture, string Framework, string Distribution,
     string? Installation = null)
 {
+    /// <summary>
+    /// Gets the published channel, if supplied for a direct download.
+    /// </summary>
+    [DisallowNull]
+    public string? Channel { get; init; }
+
     /// <summary>
     /// Gets whether the Microsoft Store manages this release.
     /// </summary>

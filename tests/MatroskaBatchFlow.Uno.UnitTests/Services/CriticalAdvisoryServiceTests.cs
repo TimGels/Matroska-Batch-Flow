@@ -15,8 +15,9 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     private const string Feed = """
         {
           "schemaVersion": 1,
-          "releases": [
-            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3"},
+          "revision": "a7f3c92",
+          "availableReleases": [
+            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3","channel":"preview"},
             {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.2"},
             {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.4"},
             {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"microsoftStore","installation":"msix","version":"1.2.2"}
@@ -31,7 +32,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         }
         """;
 
-    private const string EmptyFeed = """{"schemaVersion":1,"advisories":[],"releases":[]}""";
+    private const string EmptyFeed = """{"schemaVersion":1,"revision":"8cf19be","advisories":[],"availableReleases":[]}""";
     private readonly string _directory = Directory.CreateTempSubdirectory("mbf-advisories-").FullName;
     private readonly Clock _clock = new();
     private static readonly ReleaseTarget Installer = new(new Version(1, 2, 1), "windows", "x64", "winappsdk", "direct", "installer");
@@ -90,8 +91,11 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Fact]
     public async Task CheckAsync_ReevaluatesCachedRangesAndAllCandidatesForEachInstallation()
     {
-        using var first = Create(Installer with { Version = new Version(1, 2, 0) });
+        var initial = new Transport();
+        using var first = Create(Installer with { Version = new Version(1, 2, 0) }, initial);
         await first.CheckAsync();
+        Assert.Equal(1, initial.Requests);
+        Assert.Equal("https://matroskabatchflow.com/advisories/v1.json", initial.RequestUri?.AbsoluteUri);
         var warning = Assert.Single(first.Warnings);
         Assert.Equal("A", warning.Advisory.Id);
         Assert.Equal("https://matroskabatchflow.com/advisories/A/", warning.DetailsUri?.AbsoluteUri);
@@ -135,10 +139,12 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         var transport = new Transport();
         using var service = Create(Installer with { Distribution = "microsoftStore", Installation = "msix" }, transport);
         await service.CheckAsync();
+        Assert.Equal(1, transport.Requests);
+        Assert.Equal("https://matroskabatchflow.com/advisories/v1.json", transport.RequestUri?.AbsoluteUri);
         Assert.Null(Assert.Single(service.Warnings).UpdateUri);
 
         _clock.Now += TimeSpan.FromDays(1);
-        transport.Body = FeedWith("releases", "distribution", "microsoftStore", release => release["version"] = "1.2.3");
+        transport.Body = FeedWith("availableReleases", "distribution", "microsoftStore", release => release["version"] = "1.2.3");
         await service.CheckAsync();
         var warning = Assert.Single(service.Warnings);
         Assert.Equal("https://apps.microsoft.com/detail/9N7D1LQR2WP2", warning.UpdateUri?.AbsoluteUri);
@@ -152,8 +158,8 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         {
             Body = """
                 {
-                  "schemaVersion": 1,
-                  "releases": [
+                  "schemaVersion":1, "revision":"a7f3c92",
+                  "availableReleases": [
                     {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3"}
                   ],
                   "advisories": [
@@ -185,11 +191,14 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
 
     [Theory]
     [InlineData("not JSON")]
-    [InlineData("""{"schemaVersion":1,"advisories":[]}""")]
-    [InlineData("""{"schemaVersion":1,"advisories":[null],"releases":[]}""")]
-    [InlineData("""{"schemaVersion":1,"advisories":null,"releases":[]}""")]
-    [InlineData("""{"schemaVersion":1,"advisories":[],"releases":[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"v1.2.3"}]}""")]
-    [InlineData("""{"schemaVersion":2,"advisories":[],"releases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","releases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"advisories":[],"releases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"","advisories":[],"availableReleases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[null],"availableReleases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","advisories":null,"availableReleases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[],"availableReleases":[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"v1.2.3"}]}""")]
+    [InlineData("""{"schemaVersion":2,"revision":"123","advisories":[],"availableReleases":[]}""")]
     [InlineData(null)]
     public async Task CheckAsync_RetainsWarningsAcrossFailuresUntilAValidWithdrawal(string? invalid)
     {
@@ -215,6 +224,48 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         await service.CheckAsync();
         Assert.Equal(2, transport.Requests);
         Assert.Empty(service.Warnings);
+    }
+
+    [Fact]
+    public async Task CheckAsync_InvalidCandidatePreservesWarningsAndDetailsAcrossRestarts()
+    {
+        var transport = new Transport
+        {
+            Body = FeedWith("availableReleases", "version", "1.2.4", release => release["version"] = "invalid")
+        };
+        using var first = Create(Installer, transport);
+        await first.CheckAsync();
+        using var restarted = Create(Installer, transport);
+        await restarted.CheckAsync();
+
+        Assert.Equal(1, transport.Requests);
+        foreach (var service in new[] { first, restarted })
+        {
+            var warning = Assert.Single(service.Warnings);
+            Assert.Equal("A", warning.Advisory.Id);
+            Assert.NotNull(warning.DetailsUri);
+            Assert.Null(warning.UpdateUri);
+        }
+    }
+
+    [Fact]
+    public async Task CheckAsync_OfflineWithCombinedCache_RetainsWarningsUntilDedicatedFeedWithdrawsThem()
+    {
+        await Settings<UpdateCache>().UpdateAsync(cache => cache.ManifestJson = """
+            {"schemaVersion":1,"releases":[],"advisories":[
+              {"id":"old","title":"Risk","message":"Avoid editing","affectedFrom":"1.2.0"}
+            ]}
+            """);
+        var transport = new Transport { Body = null };
+        using var service = Create(Installer, transport);
+        await service.CheckAsync();
+        Assert.Equal("old", Assert.Single(service.Warnings).Advisory.Id);
+
+        _clock.Now += TimeSpan.FromHours(2);
+        transport.Body = EmptyFeed;
+        await service.CheckAsync();
+        Assert.Empty(service.Warnings);
+        Assert.Equal(EmptyFeed, Settings<UpdateCache>().Value.ManifestJson);
     }
 
     [Fact]
@@ -354,7 +405,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         var pending = offline.CheckAsync();
         await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
         await Settings<UpdateCache>().UpdateAsync(cache =>
-            cache.ManifestJson = """{"schemaVersion":2,"advisories":[],"releases":[]}""");
+            cache.ManifestJson = """{"schemaVersion":2,"revision":"123","advisories":[],"availableReleases":[]}""");
         transport.Resume.SetResult();
         await pending;
 
@@ -554,6 +605,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     private sealed class Transport : HttpMessageHandler
     {
         public int Requests { get; private set; }
+        public Uri? RequestUri { get; private set; }
         public string? Body { get; set; } = Feed;
         public bool Hold { get; init; }
         public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -562,6 +614,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests++;
+            RequestUri = request.RequestUri;
             Started.TrySetResult();
             if (Hold)
             {
