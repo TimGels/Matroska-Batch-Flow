@@ -595,6 +595,13 @@ function New-WindowsReleaseAsset {
         }
         Invoke-DotNetBuildStep -StepName 'Publishing self-contained Windows application' -Arguments $publishArgs
 
+        # The installer and ZIP share the published binaries, but not their installation-specific advisories.
+        $metadata = [ordered]@{
+            distribution = 'direct'
+            installation = $BuildType.ToLowerInvariant()
+        } | ConvertTo-Json -Compress
+        [IO.File]::WriteAllText((Join-Path $stage.FullName 'Installation.json'), $metadata)
+
         $exe = Get-Item -LiteralPath (Join-Path $stage.FullName 'MatroskaBatchFlow.exe')
         $version = $exe.VersionInfo.ProductVersion.Split('+')[0]
         $destinationPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)

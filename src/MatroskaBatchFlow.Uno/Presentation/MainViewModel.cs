@@ -29,6 +29,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IBatchOperationGate _operationGate;
     private readonly IExternalLinkService _externalLinkService;
     private readonly IBatchHistoryService _batchHistory;
+    private readonly ICriticalAdvisoryService _advisories;
     private readonly ILogger<MainViewModel> _logger;
     private CancellationTokenSource _processingCts = new();
 
@@ -172,10 +173,19 @@ public partial class MainViewModel : ObservableObject
     public partial OperationOverlayState ProcessingOverlay { get; set; } = OperationOverlayState.Inactive;
 
     /// <summary>
-    /// Gets whether the navigation and commands can be used. They are disabled while the batch is being processed,
-    /// because the arguments for each file are built from the live configuration when that file is processed.
+    /// Gets whether navigation and commands can be used. Keep the configuration stable during processing.
     /// </summary>
     public bool IsInteractionEnabled => !IsProcessing;
+
+    /// <summary>
+    /// Gets critical application warnings, independent of batch validation.
+    /// </summary>
+    public IReadOnlyList<AdvisoryWarning> AdvisoryWarnings => _advisories.Warnings;
+
+    /// <summary>
+    /// Gets whether to show the critical advisory button in the command bar.
+    /// </summary>
+    public bool HasAdvisoryWarnings => AdvisoryWarnings.Count != 0;
 
     /// <summary>
     /// Gets or sets the current batch summary shown in the UI.
@@ -214,12 +224,14 @@ public partial class MainViewModel : ObservableObject
         IBatchOperationGate operationGate,
         IExternalLinkService externalLinkService,
         IBatchHistoryService batchHistory,
+        ICriticalAdvisoryService advisories,
         ILogger<MainViewModel> logger)
     {
         _batchConfiguration = batchConfiguration;
         _orchestrator = orchestrator;
         _batchReportStore = batchResultStore;
         _batchHistory = batchHistory;
+        _advisories = advisories;
         _mkvPropeditArgumentsBuilder = argumentsService;
         _validationStateService = validationStateService;
         _uiPreferences = uiPreferences;
@@ -241,6 +253,11 @@ public partial class MainViewModel : ObservableObject
         _validationStateService.StateChanged += OnValidationStateChanged;
         _uiPreferences.PropertyChanged += OnUIPreferencesChanged;
         _operationGate.IsBusyChanged += OnOperationGateChanged;
+        _advisories.WarningsChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(AdvisoryWarnings));
+            OnPropertyChanged(nameof(HasAdvisoryWarnings));
+        };
 
         BatchReport = _batchReportStore.ActiveBatch;
 
@@ -261,6 +278,8 @@ public partial class MainViewModel : ObservableObject
     /// <returns>A task that completes when the browser has been asked to open the page.</returns>
     [RelayCommand]
     private Task OpenSupportPageAsync() => _externalLinkService.OpenAsync(ProjectLinks.SupportPage);
+
+    internal Task OpenAdvisoryLinkAsync(Uri destination) => _externalLinkService.OpenAsync(destination);
 
     private void OnUIPreferencesChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {

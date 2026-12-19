@@ -415,6 +415,16 @@
                 <TextBlock x:Uid="SettingsAboutSection"
                            Style="{StaticResource SettingsSectionHeaderTextBlockStyle}"/>
 
+                <controls:SettingsCard x:Uid="SettingsCriticalAdvisories"
+                                       HeaderIcon="{ui:FontIcon Glyph=&#xE7BA;}">
+                    <ToggleSwitch x:Uid="SettingsCriticalAdvisoriesToggle"
+                                  IsOn="{x:Bind ViewModel.CheckForCriticalAdvisories, Mode=TwoWay}" />
+                </controls:SettingsCard>
+                <InfoBar x:Uid="AdvisoryPreferenceError"
+                         Severity="Error" IsClosable="False"
+                         IsOpen="{x:Bind ViewModel.AdvisoryPreferenceSaveFailed, Mode=OneWay}"
+                         Visibility="{x:Bind ViewModel.AdvisoryPreferenceSaveFailed, Mode=OneWay}" />
+
                 <controls:SettingsExpander x:Uid="SettingsAboutApp"
                                    Description="{x:Bind CopyrightNotice}"
                                    IsExpanded="True">

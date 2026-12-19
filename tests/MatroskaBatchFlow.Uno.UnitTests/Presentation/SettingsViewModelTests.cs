@@ -30,6 +30,7 @@ public class SettingsViewModelTests
     private readonly IOptions<LoggingOptions> _loggingOptions;
     private readonly IExternalLinkService _externalLinkService;
     private readonly IBatchHistoryService _batchHistory;
+    private readonly ICriticalAdvisoryService _advisories = Substitute.For<ICriticalAdvisoryService>();
     private readonly ILogger<SettingsViewModel> _logger;
     private readonly UserSettings _userSettingsValue;
 
@@ -51,6 +52,38 @@ public class SettingsViewModelTests
         _userSettings.Value.Returns(_userSettingsValue);
         _userSettings.ReadFromDiskAsync().Returns(Task.FromResult(_userSettingsValue));
         _loggingOptions.Value.Returns(new LoggingOptions());
+    }
+
+    [Fact]
+    public void CheckForCriticalAdvisories_OnlyTheLatestSaveCanReportAnError()
+    {
+        var enabled = true;
+        var firstOff = new TaskCompletionSource();
+        var on = new TaskCompletionSource();
+        var lastOff = new TaskCompletionSource();
+        var saves = new Queue<Task>([firstOff.Task, on.Task, lastOff.Task]);
+        _advisories.Enabled.Returns(_ => enabled);
+        _advisories.SetEnabledAsync(Arg.Any<bool>()).Returns(call =>
+        {
+            enabled = call.Arg<bool>();
+            return saves.Dequeue();
+        });
+        var viewModel = CreateViewModel();
+
+        viewModel.CheckForCriticalAdvisories = false;
+        viewModel.CheckForCriticalAdvisories = true;
+        viewModel.CheckForCriticalAdvisories = false;
+        Assert.Empty(saves);
+
+        firstOff.SetException(new IOException("First save failed"));
+        Assert.False(viewModel.AdvisoryPreferenceSaveFailed);
+        on.SetResult();
+        lastOff.SetResult();
+        Assert.False(viewModel.AdvisoryPreferenceSaveFailed);
+
+        saves.Enqueue(Task.FromException(new IOException("Current save failed")));
+        viewModel.CheckForCriticalAdvisories = true;
+        Assert.True(viewModel.AdvisoryPreferenceSaveFailed);
     }
 
     [Fact]
@@ -658,6 +691,7 @@ public class SettingsViewModelTests
             _loggingOptions,
             _externalLinkService,
             _batchHistory,
+            _advisories,
             _logger);
     }
 }

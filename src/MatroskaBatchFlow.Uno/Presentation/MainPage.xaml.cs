@@ -98,6 +98,7 @@ public sealed partial class MainPage : Page
         };
 
         Loaded += MainPage_Loaded;
+        Unloaded += (_, _) => ViewModel.PropertyChanged -= OnAdvisoryStateChanged;
     }
 
     /// <summary>
@@ -269,12 +270,15 @@ public sealed partial class MainPage : Page
     /// </summary>
     /// <param name="sender">The source of the event.</param>
     /// <param name="args">The event data.</param>
-    private void MainPage_Loaded(object sender, RoutedEventArgs args)
+    private async void MainPage_Loaded(object sender, RoutedEventArgs args)
     {
         // Only set the default navigation view item if not already loaded.
         if (contentFrame.Content == null)
         {
             NavigationView.SelectedItem = InputPageNavItem;
         }
+
+        ViewModel.PropertyChanged += OnAdvisoryStateChanged;
+        await ShowNewAdvisoriesAsync();
     }
 }

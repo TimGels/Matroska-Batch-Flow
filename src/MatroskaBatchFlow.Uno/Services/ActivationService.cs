@@ -9,6 +9,7 @@ public partial class ActivationService(
     ActivationHandler<LaunchActivatedEventArgs> defaultHandler,
     IEnumerable<IActivationHandler> activationHandlers,
     IBatchHistoryService batchHistory,
+    ICriticalAdvisoryService advisories,
     ILogger<ActivationService> logger) : IActivationService
 {
     public async Task ActivateAsync(object activationArgs)
@@ -85,8 +86,9 @@ public partial class ActivationService(
         await Task.CompletedTask;
     }
 
-    private async Task StartupAsync()
+    private Task StartupAsync()
     {
-        await batchHistory.LoadAsync();
+        _ = advisories.CheckAsync();
+        return batchHistory.LoadAsync();
     }
 }

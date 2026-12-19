@@ -63,7 +63,7 @@ The application has several launch profiles defined in `launchSettings.json`:
 
 Use PowerShell 7.3+ on Windows. Both modes use a fresh self-contained x64 publish; only `Installer` needs Inno Setup 6.3+. Each release's `MatroskaBatchFlow-<version>-Windows-x64-Setup.exe` and `MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip` go to `artifacts\installer` and `artifacts\standalone` respectively, unless `-OutputPath` is provided. Keep the existing loose-folder and Store/MSIX modes separate.
 
-Only the unpackaged installer's registered version determines Update, Reinstall, or downgrade refusal. A standalone executable is not an installation record.
+Only the unpackaged installer's registered version determines Update, Reinstall, or downgrade refusal. A standalone executable is not an installation record. `Installation.json` in the staging folder labels the current copy for advisory targeting only. Never infer its method from the user's shared settings or a registry entry for another copy.
 
 ### Publish Desktop Application
 ```powershell

@@ -37,6 +37,7 @@ public class MainViewModelTests
     private readonly IExternalLinkService _externalLinkService;
     private readonly IBatchHistoryService _batchHistory;
     private readonly BatchOperationGate _operationGate = new();
+    private readonly ICriticalAdvisoryService _advisories = Substitute.For<ICriticalAdvisoryService>();
     private readonly UniqueObservableCollection<ScannedFileInfo> _fileList;
 
     public MainViewModelTests()
@@ -57,6 +58,7 @@ public class MainViewModelTests
         _fileList = [];
         _batchConfiguration.FileList.Returns(_fileList);
         _batchReportStore.ActiveBatch.Returns((BatchExecutionReport?)null);
+        _advisories.Warnings.Returns(Array.Empty<AdvisoryWarning>());
     }
 
     [Fact]
@@ -402,6 +404,72 @@ public class MainViewModelTests
     }
 
     [Fact]
+    public async Task ProcessBatch_StartsDuringAPendingCheck_AndALateWarningDoesNotInterruptEditing()
+    {
+        SetupProcessableBatch();
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _advisories.PendingCheck.Returns(pending.Task);
+        var viewModel = CreateViewModel();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var finish = new TaskCompletionSource<List<FileProcessingReport>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _orchestrator.ProcessAllAsync(Arg.Any<IEnumerable<ScannedFileInfo>>(), Arg.Any<CancellationToken>())
+            .Returns(_ =>
+            {
+                started.SetResult();
+                return finish.Task;
+            });
+
+        var apply = ((IAsyncRelayCommand)viewModel.ProcessBatchCommand).ExecuteAsync(null);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+            Assert.False(pending.Task.IsCompleted);
+            var risk = new CriticalAdvisory("A", new Version(1, 2, 0), "Risk A", "Avoid A");
+            _advisories.Warnings.Returns(new[] { new AdvisoryWarning(risk, null, null, null) });
+            _advisories.WarningsChanged += Raise.Event<EventHandler>(this, EventArgs.Empty);
+            pending.SetResult();
+
+            Assert.True(viewModel.IsProcessing);
+            Assert.True(viewModel.IsBatchOperationRunning);
+            Assert.False(viewModel.IsCancelling);
+        }
+        finally
+        {
+            pending.TrySetResult();
+            finish.SetResult([]);
+            await apply;
+        }
+
+        Assert.True(viewModel.HasAdvisoryWarnings);
+        Assert.False(viewModel.IsBatchOperationRunning);
+        Assert.True(viewModel.IsInteractionEnabled);
+        await _advisories.DidNotReceive().CheckAsync();
+    }
+
+    [Fact]
+    public async Task ProcessBatch_KnownAdvisoryDoesNotRequireConfirmationOrWaitForRefresh()
+    {
+        SetupProcessableBatch();
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _advisories.PendingCheck.Returns(pending.Task);
+        var risk = new CriticalAdvisory("A", new Version(1, 2, 0), "Risk A", "Avoid A");
+        var cached = new AdvisoryWarning(risk, null, null, null);
+        _advisories.Warnings.Returns(new[] { cached });
+        var viewModel = CreateViewModel();
+
+        Assert.True(viewModel.CanProcessBatch);
+        var apply = ((IAsyncRelayCommand)viewModel.ProcessBatchCommand).ExecuteAsync(null);
+        await apply.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
+
+        await _orchestrator.Received(1).ProcessAllAsync(_fileList, Arg.Any<CancellationToken>());
+        Assert.Equal(cached, Assert.Single(viewModel.AdvisoryWarnings));
+        Assert.False(pending.Task.IsCompleted);
+        await _advisories.DidNotReceive().CheckAsync();
+        Assert.False(_operationGate.IsBusy);
+        Assert.True(viewModel.IsInteractionEnabled);
+    }
+
+    [Fact]
     public async Task ProcessBatch_ShowsProgressOfNewBatch_AndHidesOverlayWhenDone()
     {
         // Arrange
@@ -624,6 +692,7 @@ public class MainViewModelTests
             _operationGate,
             _externalLinkService,
             _batchHistory,
+            _advisories,
             logger);
     }
 

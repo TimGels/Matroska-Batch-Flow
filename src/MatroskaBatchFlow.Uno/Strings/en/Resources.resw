@@ -125,6 +125,25 @@
   <data name="ApplicationName" xml:space="preserve">
     <value>MatroskaBatchFlow.Uno-en</value>
   </data>
+  <data name="SettingsCriticalAdvisories.Header" xml:space="preserve"><value>Check for critical advisories</value></data>
+  <data name="SettingsCriticalAdvisories.Description" xml:space="preserve"><value>Check online at startup for serious issues affecting this version. Turning this off also hides existing warnings.</value></data>
+  <data name="SettingsCriticalAdvisoriesToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Check for critical advisories</value></data>
+  <data name="AdvisoryPreferenceError.Message" xml:space="preserve"><value>Could not save your advisory preference. It may change when you restart the app.</value></data>
+  <data name="AdvisoryDialogTitle" xml:space="preserve"><value>Critical warning for this version</value></data>
+  <data name="AdvisoryIndicatorSingle" xml:space="preserve"><value>Critical advisory</value></data>
+  <data name="AdvisoryIndicatorMultiple" xml:space="preserve"><value>{0} critical advisories</value></data>
+  <data name="AdvisoryViewDetails.Content" xml:space="preserve"><value>View advisory</value></data>
+  <data name="AdvisoryVersionDetails.Content" xml:space="preserve"><value>Version details</value></data>
+  <data name="AdvisoryIdentifier" xml:space="preserve"><value>Advisory ID: {0}</value></data>
+  <data name="AdvisoryInstalledVersion" xml:space="preserve"><value>Installed version: {0}</value></data>
+  <data name="AdvisoryAffectedFrom" xml:space="preserve"><value>Affected versions: {0} and later</value></data>
+  <data name="AdvisoryAffectedRange" xml:space="preserve"><value>Affected versions: {0} up to, but not including, {1}</value></data>
+  <data name="AdvisoryFirstFix" xml:space="preserve"><value>First fix for this issue: {0}</value></data>
+  <data name="AdvisoryNoFix" xml:space="preserve"><value>No fix has been announced for this issue.</value></data>
+  <data name="AdvisoryViewUpdate.Content" xml:space="preserve"><value>View update</value></data>
+  <data name="AdvisoryRecommendation" xml:space="preserve"><value>Update to version {0} before editing files.</value></data>
+  <data name="AdvisoryNoUpdate" xml:space="preserve"><value>No update is currently recommended.</value></data>
+  <data name="AdvisoryContinue" xml:space="preserve"><value>Continue</value></data>
   <data name="FooterShowArguments.Label" xml:space="preserve">
     <value>Show Arguments</value>
   </data>

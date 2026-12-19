@@ -25,6 +25,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     private readonly IUIPreferencesService _uiPreferences;
     private readonly IExternalLinkService _externalLinkService;
     private readonly IBatchHistoryService _batchHistory;
+    private readonly ICriticalAdvisoryService _advisories;
+    private int _advisoryPreferenceSaveVersion;
     private readonly SemaphoreSlim _historyLimitLock = new(1, 1);
     private bool _suppressBatchHistoryLimitChanged;
     private int _batchHistoryLimitEditVersion;
@@ -81,6 +83,44 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
     /// </summary>
     [ObservableProperty]
     public partial bool IncludeSubfolders { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether to check for critical advisories on this installation.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool CheckForCriticalAdvisories { get; set; }
+
+    /// <summary>
+    /// Gets whether the most recent advisory preference change could not be saved.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AdvisoryPreferenceSaveFailed { get; private set; }
+
+    partial void OnCheckForCriticalAdvisoriesChanged(bool value)
+    {
+        if (value != _advisories.Enabled)
+        {
+            _ = SaveAdvisoryPreferenceAsync(value);
+        }
+    }
+
+    private async Task SaveAdvisoryPreferenceAsync(bool enabled)
+    {
+        var saveVersion = ++_advisoryPreferenceSaveVersion;
+        AdvisoryPreferenceSaveFailed = false;
+        try
+        {
+            await _advisories.SetEnabledAsync(enabled);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            LogSaveAdvisoryPreferenceFailed(ex);
+            if (saveVersion == _advisoryPreferenceSaveVersion)
+            {
+                AdvisoryPreferenceSaveFailed = true;
+            }
+        }
+    }
 
     /// <summary>
     /// Gets or sets how many finished batches the Results page keeps. A double, because NumberBox binds to one.
@@ -151,6 +191,7 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         IOptions<LoggingOptions> loggingOptions,
         IExternalLinkService externalLinkService,
         IBatchHistoryService batchHistory,
+        ICriticalAdvisoryService advisories,
         ILogger<SettingsViewModel> logger)
     {
         _userSettings = userSettings;
@@ -162,6 +203,8 @@ public partial class SettingsViewModel : ObservableObject, INavigationAware
         _loggingOptions = loggingOptions.Value;
         _externalLinkService = externalLinkService;
         _batchHistory = batchHistory;
+        _advisories = advisories;
+        CheckForCriticalAdvisories = advisories.Enabled;
         _logger = logger;
 
         BatchHistoryMaxRuns = _batchHistory.MaxRuns;

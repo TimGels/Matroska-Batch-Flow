@@ -70,6 +70,12 @@ public sealed class UserSettings
     public sealed class UISettings
     {
         /// <summary>
+        /// Gets or sets whether to check for critical advisories and show warnings for this installation.
+        /// </summary>
+        [JsonPropertyName("CheckForCriticalAdvisories")]
+        public bool CheckForCriticalAdvisories { get; set; } = true;
+
+        /// <summary>
         /// Gets or sets whether to show detailed file count text ("X/Y files") alongside track availability indicators.
         /// When false, only colored dots are shown. When true, dots are shown with text.
         /// </summary>
