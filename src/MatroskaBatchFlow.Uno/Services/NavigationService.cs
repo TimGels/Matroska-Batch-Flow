@@ -19,7 +19,7 @@ public partial class NavigationService(IPageService pageService, ILogger<Navigat
         {
             if (_frame == null)
             {
-                _frame = App.MainWindow.Content as Frame;
+                _frame = App.MainWindow?.Content as Frame;
                 RegisterFrameEvents();
             }
 

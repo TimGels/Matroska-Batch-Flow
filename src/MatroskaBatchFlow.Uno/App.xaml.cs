@@ -98,11 +98,12 @@ public partial class App : Application
             return;
         }
 
-        _logger = Host!.Services.GetRequiredService<ILogger<App>>();
-        LogStartupInfo();
+        var appLogger = Host!.Services.GetRequiredService<ILogger<App>>();
+        _logger = appLogger;
+        LogStartupInfo(appLogger);
 
         // Create and configure the main window
-        MainWindow = CreateMainWindow(loggingViewService);
+        MainWindow = CreateMainWindow(loggingViewService, appLogger);
 
         // Initialize theme applier (must be after window creation)
         GetService<IThemeApplierService>().Initialize();
@@ -183,7 +184,7 @@ public partial class App : Application
     /// <summary>
     /// Creates and configures the main application window.
     /// </summary>
-    private MainWindow CreateMainWindow(LoggingViewService loggingViewService)
+    private MainWindow CreateMainWindow(LoggingViewService loggingViewService, ILogger<App> appLogger)
     {
         var window = new MainWindow
         {
@@ -210,7 +211,7 @@ public partial class App : Application
                 }
                 catch (Exception ex)
                 {
-                    LogSkiaWin32DragDropWorkaroundFailed(ex);
+                    LogSkiaWin32DragDropWorkaroundFailed(appLogger, ex);
                 }
             };
         }
@@ -291,9 +292,9 @@ public partial class App : Application
         // Log the exception
         try
         {
-            if (_logger is not null)
+            if (_logger is { } appLogger)
             {
-                LogUnhandledException(e.Exception, e.Message);
+                LogUnhandledException(appLogger, e.Exception, e.Message);
             }
         }
         catch

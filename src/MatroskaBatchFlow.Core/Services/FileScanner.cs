@@ -132,10 +132,18 @@ public partial class FileScanner(IOptionsMonitor<ScanOptions> optionsMonitor, IL
             {
                 var file = files[index];
                 mediaInfo.Open(file);
-                mediaInfo.Option("Complete", "1");
-                mediaInfo.Option("Output", "JSON");
-                string info = mediaInfo.Inform();
-                mediaInfo.Close();
+                string info;
+                try
+                {
+                    mediaInfo.Option("Complete", "1");
+                    mediaInfo.Option("Output", "JSON");
+                    info = mediaInfo.Inform();
+                }
+                finally
+                {
+                    mediaInfo.Close();
+                }
+
                 // Parse the JSON into a ScannedFileInfo object
                 var scannedFile = ParseMediaInfoJson(info, file);
                 scannedFiles.Add(scannedFile);
