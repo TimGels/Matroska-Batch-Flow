@@ -179,9 +179,9 @@ public class MediaInfo
         if (Handle == 0)
             return "Unable to load MediaInfo library";
         if (MustUseAnsi)
-            return Marshal.PtrToStringAnsi(MediaInfoA_Inform(Handle, 0));
+            return MediaInfoString.FromAnsi(MediaInfoA_Inform(Handle, 0));
         else
-            return Marshal.PtrToStringUni(MediaInfo_Inform(Handle, 0));
+            return MediaInfoString.FromUnicode(MediaInfo_Inform(Handle, 0));
     }
     public string Get(StreamKind StreamKind, int StreamNumber, string Parameter, InfoKind KindOfInfo, InfoKind KindOfSearch)
     {
@@ -190,21 +190,21 @@ public class MediaInfo
         if (MustUseAnsi)
         {
             nint Parameter_Ptr = Marshal.StringToHGlobalAnsi(Parameter);
-            string ToReturn = Marshal.PtrToStringAnsi(MediaInfoA_Get(Handle, (nint)StreamKind, StreamNumber, Parameter_Ptr, (nint)KindOfInfo, (nint)KindOfSearch));
+            string? ToReturn = Marshal.PtrToStringAnsi(MediaInfoA_Get(Handle, (nint)StreamKind, StreamNumber, Parameter_Ptr, (nint)KindOfInfo, (nint)KindOfSearch));
             Marshal.FreeHGlobal(Parameter_Ptr);
-            return ToReturn;
+            return MediaInfoString.RequireValue(ToReturn);
         }
         else
-            return Marshal.PtrToStringUni(MediaInfo_Get(Handle, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo, (nint)KindOfSearch));
+            return MediaInfoString.FromUnicode(MediaInfo_Get(Handle, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo, (nint)KindOfSearch));
     }
     public string Get(StreamKind StreamKind, int StreamNumber, int Parameter, InfoKind KindOfInfo)
     {
         if (Handle == 0)
             return "Unable to load MediaInfo library";
         if (MustUseAnsi)
-            return Marshal.PtrToStringAnsi(MediaInfoA_GetI(Handle, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo));
+            return MediaInfoString.FromAnsi(MediaInfoA_GetI(Handle, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo));
         else
-            return Marshal.PtrToStringUni(MediaInfo_GetI(Handle, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo));
+            return MediaInfoString.FromUnicode(MediaInfo_GetI(Handle, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo));
     }
     public string Option(string Option, string Value)
     {
@@ -214,13 +214,13 @@ public class MediaInfo
         {
             nint Option_Ptr = Marshal.StringToHGlobalAnsi(Option);
             nint Value_Ptr = Marshal.StringToHGlobalAnsi(Value);
-            string ToReturn = Marshal.PtrToStringAnsi(MediaInfoA_Option(Handle, Option_Ptr, Value_Ptr));
+            string? ToReturn = Marshal.PtrToStringAnsi(MediaInfoA_Option(Handle, Option_Ptr, Value_Ptr));
             Marshal.FreeHGlobal(Option_Ptr);
             Marshal.FreeHGlobal(Value_Ptr);
-            return ToReturn;
+            return MediaInfoString.RequireValue(ToReturn);
         }
         else
-            return Marshal.PtrToStringUni(MediaInfo_Option(Handle, Option, Value));
+            return MediaInfoString.FromUnicode(MediaInfo_Option(Handle, Option, Value));
     }
     public int State_Get() { if (Handle == 0) return 0; return (int)MediaInfo_State_Get(Handle); }
     public int Count_Get(StreamKind StreamKind, int StreamNumber) { if (Handle == 0) return 0; return (int)MediaInfo_Count_Get(Handle, (nint)StreamKind, StreamNumber); }
@@ -265,10 +265,10 @@ public class MediaInfoList
     ~MediaInfoList() { MediaInfoList_Delete(Handle); }
     public int Open(string FileName, InfoFileOptions Options) { return (int)MediaInfoList_Open(Handle, FileName, (nint)Options); }
     public void Close(int FilePos) { MediaInfoList_Close(Handle, FilePos); }
-    public string Inform(int FilePos) { return Marshal.PtrToStringUni(MediaInfoList_Inform(Handle, FilePos, 0)); }
-    public string Get(int FilePos, StreamKind StreamKind, int StreamNumber, string Parameter, InfoKind KindOfInfo, InfoKind KindOfSearch) { return Marshal.PtrToStringUni(MediaInfoList_Get(Handle, FilePos, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo, (nint)KindOfSearch)); }
-    public string Get(int FilePos, StreamKind StreamKind, int StreamNumber, int Parameter, InfoKind KindOfInfo) { return Marshal.PtrToStringUni(MediaInfoList_GetI(Handle, FilePos, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo)); }
-    public string Option(string Option, string Value) { return Marshal.PtrToStringUni(MediaInfoList_Option(Handle, Option, Value)); }
+    public string Inform(int FilePos) { return MediaInfoString.FromUnicode(MediaInfoList_Inform(Handle, FilePos, 0)); }
+    public string Get(int FilePos, StreamKind StreamKind, int StreamNumber, string Parameter, InfoKind KindOfInfo, InfoKind KindOfSearch) { return MediaInfoString.FromUnicode(MediaInfoList_Get(Handle, FilePos, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo, (nint)KindOfSearch)); }
+    public string Get(int FilePos, StreamKind StreamKind, int StreamNumber, int Parameter, InfoKind KindOfInfo) { return MediaInfoString.FromUnicode(MediaInfoList_GetI(Handle, FilePos, (nint)StreamKind, StreamNumber, Parameter, (nint)KindOfInfo)); }
+    public string Option(string Option, string Value) { return MediaInfoString.FromUnicode(MediaInfoList_Option(Handle, Option, Value)); }
     public int State_Get() { return (int)MediaInfoList_State_Get(Handle); }
     public int Count_Get(int FilePos, StreamKind StreamKind, int StreamNumber) { return (int)MediaInfoList_Count_Get(Handle, FilePos, (nint)StreamKind, StreamNumber); }
     private nint Handle;
@@ -283,4 +283,13 @@ public class MediaInfoList
     public int Count_Get(int FilePos, StreamKind StreamKind) { return Count_Get(FilePos, StreamKind, -1); }
 }
 
-//NameSpace
+file static class MediaInfoString
+{
+    public static string FromAnsi(nint pointer) => RequireValue(Marshal.PtrToStringAnsi(pointer));
+
+    public static string FromUnicode(nint pointer) => RequireValue(Marshal.PtrToStringUni(pointer));
+
+    // The native API reports empty text as an empty string, not a null pointer.
+    public static string RequireValue(string? value) =>
+        value ?? throw new InvalidOperationException("The native MediaInfo library returned a null string.");
+}

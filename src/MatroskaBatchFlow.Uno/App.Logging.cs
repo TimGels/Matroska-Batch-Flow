@@ -11,49 +11,49 @@ namespace MatroskaBatchFlow.Uno;
 public partial class App
 {
     [LoggerMessage(Level = LogLevel.Information, Message = "Application started")]
-    private partial void LogApplicationStarted();
+    private static partial void LogApplicationStarted(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  Version: {Version}")]
-    private partial void LogStartupVersion(string version);
+    private static partial void LogStartupVersion(ILogger logger, string version);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  Platform: {Platform}")]
-    private partial void LogStartupPlatform(string platform);
+    private static partial void LogStartupPlatform(ILogger logger, string platform);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  OS: {OperatingSystem}")]
-    private partial void LogStartupOS(string operatingSystem);
+    private static partial void LogStartupOS(ILogger logger, string operatingSystem);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  Runtime: {Runtime}")]
-    private partial void LogStartupRuntime(string runtime);
+    private static partial void LogStartupRuntime(ILogger logger, string runtime);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  Architecture: {Architecture}")]
-    private partial void LogStartupArchitecture(string architecture);
+    private static partial void LogStartupArchitecture(ILogger logger, string architecture);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  Build: {BuildConfiguration}")]
-    private partial void LogStartupBuild(string buildConfiguration);
+    private static partial void LogStartupBuild(ILogger logger, string buildConfiguration);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "  Culture: {Culture}")]
-    private partial void LogStartupCulture(string culture);
+    private static partial void LogStartupCulture(ILogger logger, string culture);
 
     [LoggerMessage(Level = LogLevel.Critical, Message = "Unhandled exception occurred: {Message}")]
-    private partial void LogUnhandledException(Exception ex, string message);
+    private static partial void LogUnhandledException(ILogger logger, Exception ex, string message);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to install the Skia Win32 drag-and-drop workaround.")]
-    private partial void LogSkiaWin32DragDropWorkaroundFailed(Exception exception);
+    private static partial void LogSkiaWin32DragDropWorkaroundFailed(ILogger logger, Exception exception);
 
     /// <summary>
     /// Logs application startup information including version, platform, and environment details.
     /// </summary>
     [SuppressMessage("Performance", "CA1873:Avoid potentially expensive logging", Justification = "Logging startup info is important for diagnostics and only occurs during application launch.")]
-    private void LogStartupInfo()
+    private static void LogStartupInfo(ILogger logger)
     {
-        LogApplicationStarted();
-        LogStartupVersion(AppEnvironmentHelper.GetApplicationVersion().ToString(3));
-        LogStartupPlatform(GetPlatformType());
-        LogStartupOS(RuntimeInformation.OSDescription);
-        LogStartupRuntime(RuntimeInformation.FrameworkDescription);
-        LogStartupArchitecture(RuntimeInformation.ProcessArchitecture.ToString());
-        LogStartupBuild(GetBuildConfiguration());
-        LogStartupCulture(CultureInfo.CurrentUICulture.Name);
+        LogApplicationStarted(logger);
+        LogStartupVersion(logger, AppEnvironmentHelper.GetApplicationVersion().ToString(3));
+        LogStartupPlatform(logger, GetPlatformType());
+        LogStartupOS(logger, RuntimeInformation.OSDescription);
+        LogStartupRuntime(logger, RuntimeInformation.FrameworkDescription);
+        LogStartupArchitecture(logger, RuntimeInformation.ProcessArchitecture.ToString());
+        LogStartupBuild(logger, GetBuildConfiguration());
+        LogStartupCulture(logger, CultureInfo.CurrentUICulture.Name);
     }
 
     /// <summary>
