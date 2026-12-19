@@ -584,6 +584,36 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Empty(restarted.Warnings);
     }
 
+    [Fact]
+    public async Task SetEnabledAsync_OptOutDuringCacheSaveLogsCancellationWithoutPublishingWarnings()
+    {
+        var logger = new InformationLogger();
+        var cache = new PausedSave(Settings<UpdateCache>());
+        using var service = Create(Installer, cache: cache, logger: logger);
+        var warningChanges = 0;
+        service.WarningsChanged += (_, _) => warningChanges++;
+
+        var check = service.CheckAsync();
+        await cache.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        try
+        {
+            await service.SetEnabledAsync(false);
+        }
+        finally
+        {
+            cache.Resume.TrySetResult();
+        }
+        await check;
+
+        Assert.Equal([
+            "Checking for critical advisories.",
+            "Critical advisory feed received with 3 advisories.",
+            "Critical advisory refresh canceled."
+        ], logger.Messages);
+        Assert.Equal(0, warningChanges);
+        Assert.Empty(service.Warnings);
+    }
+
     private static string FeedWith(string collection, string key, string value, Action<JsonObject> edit)
     {
         var feed = JsonNode.Parse(Feed)!.AsObject();
@@ -616,6 +646,22 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
             {
                 Messages.Add(formatter(state, exception));
             }
+        }
+    }
+
+    private sealed class PausedSave(ISnapshotStore<UpdateCache> store) : ISnapshotStore<UpdateCache>
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public UpdateCache Value => store.Value;
+
+        public Task<UpdateCache> ReadSnapshotAsync() => store.ReadSnapshotAsync();
+
+        public async Task UpdateSnapshotAsync(Action<UpdateCache> update)
+        {
+            Started.SetResult();
+            await Resume.Task.WaitAsync(TestContext.Current.CancellationToken);
+            await store.UpdateSnapshotAsync(update);
         }
     }
 
