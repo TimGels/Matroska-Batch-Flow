@@ -3,6 +3,7 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:controls="using:MatroskaBatchFlow.Uno.Presentation.Controls"
       xmlns:local="using:MatroskaBatchFlow.Uno.Presentation"
+      xmlns:models="using:MatroskaBatchFlow.Uno.Models"
       xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
       xmlns:utu="using:Uno.Toolkit.UI"
       xmlns:dialogs="using:MatroskaBatchFlow.Uno.Presentation.Dialogs"
@@ -15,7 +16,59 @@
       NavigationCacheMode="Required"
       skia:Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
+    <Page.Resources>
+        <DataTemplate x:Key="AdvisoryTemplate" x:DataType="models:AdvisoryWarning">
+            <Grid Background="{ThemeResource SystemFillColorCriticalBackgroundBrush}"
+                  BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1"
+                  CornerRadius="{ThemeResource OverlayCornerRadius}" Padding="16,12" Margin="0,0,0,8"
+                  ColumnSpacing="12"
+                  AutomationProperties.LiveSetting="Assertive" AutomationProperties.Name="{x:Bind Advisory.Title}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Glyph="&#xE7BA;" FontSize="18" VerticalAlignment="Top" Margin="0,2,0,0"
+                          Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <StackPanel Grid.Column="1" Spacing="6">
+                    <TextBlock Text="{x:Bind Advisory.Title}" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{x:Bind Advisory.Message}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <TextBlock Text="{x:Bind Advisory.Precautions}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                               Visibility="{x:Bind Advisory.Precautions, Converter={StaticResource NullToVisibilityConverter}}" />
+                    <TextBlock Text="{x:Bind Recommendation}" TextWrapping="Wrap"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <toolkit:WrapPanel Margin="0,2,0,0" HorizontalSpacing="8" VerticalSpacing="4">
+                        <Button x:Uid="AdvisoryViewDetails" Tag="{x:Bind DetailsUri}" Click="ViewAdvisoryLink_Click"
+                                Visibility="{x:Bind DetailsUri, Converter={StaticResource NullToVisibilityConverter}}" />
+                        <Button x:Uid="AdvisoryViewUpdate" Tag="{x:Bind UpdateUri}" Click="ViewAdvisoryLink_Click"
+                                Visibility="{x:Bind HasUpdate}" />
+                        <HyperlinkButton x:Uid="AdvisoryVersionDetails" Padding="0,4" Tag="{x:Bind}"
+                                         Click="ViewAdvisoryVersions_Click" />
+                    </toolkit:WrapPanel>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
     <Grid>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="CompactCommands">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="0" />
+                    </VisualState.StateTriggers>
+                </VisualState>
+                <VisualState x:Name="FullCommands">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="640" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="AdvisoryLabel.Visibility" Value="Visible" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -124,8 +177,40 @@
                     HorizontalAlignment="Stretch" />
         </skia:Grid>
 
-        <toolkit:WrapPanel Grid.Row="1" HorizontalAlignment="Center">
-            <CommandBar DefaultLabelPosition="Right"
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,0,0,0" Padding="10,8"
+                    Background="Transparent" BorderThickness="0" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Visibility="{x:Bind ViewModel.HasAdvisoryWarnings, Mode=OneWay}"
+                    IsEnabled="{x:Bind ViewModel.IsInteractionEnabled, Mode=OneWay}"
+                    AutomationProperties.Name="{x:Bind AdvisoryLabel.Text, Mode=OneWay}"
+                    AutomationProperties.LiveSetting="Assertive"
+                    ToolTipService.ToolTip="{x:Bind AdvisoryLabel.Text, Mode=OneWay}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <FontIcon Glyph="&#xE7BA;" FontSize="16" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock x:Name="AdvisoryLabel" Grid.Column="1" Margin="8,0,0,0" Visibility="Collapsed"
+                               Text="{x:Bind local:UiText.Counted('AdvisoryIndicator', ViewModel.AdvisoryWarnings.Count), Mode=OneWay}"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedLeft">
+                        <ScrollViewer MaxWidth="420" MaxHeight="360">
+                            <ItemsControl ItemsSource="{x:Bind ViewModel.AdvisoryWarnings, Mode=OneWay}"
+                                          ItemTemplate="{StaticResource AdvisoryTemplate}" />
+                        </ScrollViewer>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+
+            <CommandBar Grid.Column="1" DefaultLabelPosition="Right"
                         IsEnabled="{x:Bind ViewModel.IsInteractionEnabled, Mode=OneWay}">
                 <CommandBar.PrimaryCommands>
                     <AppBarButton x:Name="ShowArgumentsButton"
@@ -144,7 +229,7 @@
                     </AppBarButton>
                 </CommandBar.PrimaryCommands>
             </CommandBar>
-        </toolkit:WrapPanel>
+        </Grid>
 
         <!--Covers the whole window while the batch is processed-->
         <controls:OperationOverlay Grid.RowSpan="2"

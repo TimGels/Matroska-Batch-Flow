@@ -1,7 +1,7 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MatroskaBatchFlow.Core.Services;
+using MatroskaBatchFlow.Uno.Contracts.Services;
 using MatroskaBatchFlow.Uno.Utilities;
 
 namespace MatroskaBatchFlow.Uno.Services;
@@ -11,17 +11,16 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// Allows thread-safe updates and persistence of settings.
 /// </summary>
 /// <remarks>
-/// Several app instances can share the file: each update only writes the values it changes, under a lock shared
-/// with the other instances, so an instance never restores settings that another instance changed in the meantime.
+/// Register a file as either settings (merge changed fields) or a snapshot (replace the whole value).
+/// Both use the same file lock to coordinate writes across app instances.
 /// </remarks>
 /// <typeparam name="T">The settings type. Must be a class with a parameterless constructor.</typeparam>
-public partial class WritableJsonSettings<T> : IWritableSettings<T> where T : class, new()
+public partial class WritableJsonSettings<T> : IWritableSettings<T>, ISnapshotStore<T> where T : class, new()
 {
     private readonly string _filePath;
     private readonly ILogger<WritableJsonSettings<T>> _logger;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
-    [SuppressMessage("Style", "IDE0044:Add readonly modifier", Justification = "Is modified in UpdateAsync method.")]
     private T _value;
     private JsonObject? _pendingChanges;
 
@@ -59,6 +58,24 @@ public partial class WritableJsonSettings<T> : IWritableSettings<T> where T : cl
     /// Gets the file path to the JSON settings file.
     /// </summary>
     public string FilePath => _filePath;
+
+    async Task ISnapshotStore<T>.UpdateSnapshotAsync(Action<T> update)
+    {
+        await _lock.WaitAsync();
+        try
+        {
+            using var fileLock = await FileLock.AcquireAsync(_filePath);
+            var (_, saved) = await ReadSavedObjectAsync();
+            var snapshot = saved ?? _value;
+            update(snapshot);
+            _value = snapshot;
+            await WriteAsync(JsonSerializer.SerializeToNode(snapshot, SerializerOptions)!.AsObject());
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
 
     /// <summary>
     /// Updates the current value by applying the specified changes and persists the updated value asynchronously.
@@ -112,7 +129,7 @@ public partial class WritableJsonSettings<T> : IWritableSettings<T> where T : cl
             try
             {
                 using var fileLock = await FileLock.AcquireAsync(_filePath);
-                var saved = await ReadSavedObjectAsync();
+                var (saved, _) = await ReadSavedObjectAsync();
                 if (saved is null)
                 {
                     await WriteAsync(after);
@@ -225,8 +242,8 @@ public partial class WritableJsonSettings<T> : IWritableSettings<T> where T : cl
     /// <summary>
     /// Reads the saved settings as a JSON object.
     /// </summary>
-    /// <returns>The saved settings, or <see langword="null"/> when the file is missing or does not contain valid settings.</returns>
-    private async Task<JsonObject?> ReadSavedObjectAsync()
+    /// <returns>The saved JSON and its typed value, or two nulls for a missing or invalid file.</returns>
+    private async Task<(JsonObject? Json, T? Value)> ReadSavedObjectAsync()
     {
         string json;
         try
@@ -235,29 +252,22 @@ public partial class WritableJsonSettings<T> : IWritableSettings<T> where T : cl
         }
         catch (FileNotFoundException)
         {
-            return null;
+            return default;
         }
 
-        JsonObject? saved;
         try
         {
-            saved = JsonNode.Parse(json) as JsonObject;
-            if (saved?.Deserialize<T>(SerializerOptions) is null)
-            {
-                saved = null;
-            }
+            var saved = JsonNode.Parse(json) as JsonObject;
+            if (saved?.Deserialize<T>(SerializerOptions) is { } value)
+                return (saved, value);
         }
         catch (JsonException)
         {
-            saved = null;
+            // Replace malformed JSON just like a missing settings object.
         }
 
-        if (saved is null)
-        {
-            LogReplacingUnreadableFile(_filePath);
-        }
-
-        return saved;
+        LogReplacingUnreadableFile(_filePath);
+        return default;
     }
 
     /// <summary>

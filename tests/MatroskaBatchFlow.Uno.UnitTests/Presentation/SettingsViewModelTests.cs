@@ -658,6 +658,7 @@ public class SettingsViewModelTests
             _loggingOptions,
             _externalLinkService,
             _batchHistory,
+            Substitute.For<ICriticalAdvisoryService>(),
             _logger);
     }
 }

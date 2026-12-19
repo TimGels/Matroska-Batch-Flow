@@ -1,20 +1,90 @@
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace MatroskaBatchFlow.Uno.Utilities;
 
 /// <summary>
 /// Provides helper methods for checking the application's runtime environment.
 /// </summary>
-public static class AppEnvironmentHelper
+public static partial class AppEnvironmentHelper
 {
     // Cache the result to avoid repeated exception handling, which is costly.
     private static readonly Lazy<bool> _isPackagedApp = new(DetectIsPackagedApp);
+    private static readonly JsonSerializerOptions MarkerOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        AllowDuplicateProperties = false
+    };
+
+    private sealed record InstallationMarker(string? Distribution, string? Installation);
 
     /// <summary>
     /// Determines whether the current application is running as a packaged app.
     /// </summary>
     /// <returns><see langword="true"/> if the application is running as a packaged app; otherwise, <see langword="false"/>.</returns>
     public static bool IsPackagedApp() => _isPackagedApp.Value;
+
+    /// <summary>
+    /// Identifies this copy using the running binary and its own package, never another installation's registration.
+    /// </summary>
+    /// <param name="logger">Reports unreadable or invalid packaging metadata.</param>
+    /// <returns>The build and installation to use for local advisory and release matching.</returns>
+    public static ReleaseTarget GetReleaseTarget(ILogger logger)
+    {
+        var version = GetApplicationVersion();
+        var release = new ReleaseTarget(
+            new Version(version.Major, version.Minor, version.Build),
+            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" :
+                OperatingSystem.IsMacOS() ? "macos" : "unknown",
+            RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
+            PlatformInfo.IsSkia ? "skia" : PlatformInfo.IsWinAppSDK ? "winappsdk" : "unknown",
+            "direct");
+
+#if WINDOWS10_0_19041_0_OR_GREATER
+        if (IsPackagedApp())
+        {
+            return release with
+            {
+                Distribution = Package.Current.SignatureKind == PackageSignatureKind.Store ? "microsoftStore" : "direct",
+                Installation = "msix"
+            };
+        }
+#endif
+        var markerPath = Path.Combine(AppContext.BaseDirectory, "Installation.json");
+        return release with { Installation = ReadInstallationMethod(markerPath, logger) };
+    }
+
+    /// <summary>
+    /// Reads the installation method recorded alongside an unpackaged build.
+    /// </summary>
+    /// <param name="markerPath">Path to the installation marker.</param>
+    /// <param name="logger">Reports unreadable or invalid markers.</param>
+    /// <returns>The direct installation method, or <see langword="null"/> if unknown.</returns>
+    public static string? ReadInstallationMethod(string markerPath, ILogger logger)
+    {
+        try
+        {
+            var marker = JsonSerializer.Deserialize<InstallationMarker>(File.ReadAllText(markerPath), MarkerOptions);
+            if (marker?.Distribution != "direct")
+                throw new JsonException("Expected a direct distribution marker.");
+
+            if (marker.Installation is not ("installer" or "standalone" or "appImage" or "deb" or "dmg"))
+                throw new JsonException("Invalid direct installation method.");
+
+            return marker.Installation;
+        }
+        catch (FileNotFoundException)
+        {
+            // Local builds have no package marker.
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            LogInstallationUnknown(logger, ex);
+            return null;
+        }
+    }
 
     /// <summary>
     /// Gets the application version.

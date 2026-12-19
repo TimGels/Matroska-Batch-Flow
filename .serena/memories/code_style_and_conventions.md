@@ -164,6 +164,18 @@ var audioTrackInfo = new MediaInfoResultBuilder()
 ### Braces for `if` statements
 Use braces by default. A simple guard with no `else` may omit braces if its entire body is a single `return`, `throw`, or `continue` statement. Braces are also fine for these guards. Use braces when a branch does work (such as assigning a value, logging, or calling a service), even for one statement.
 
+### Keep conditions focused
+Give each guard one clear reason to stop. Split independent validation rules into separate guards or named helpers rather than chaining them into a single `if`. Keep mutations such as `seenIds.Add(id)` in their own statement or guard, not buried among unrelated checks.
+
+```csharp
+if (!seenIds.Add(advisory.Id))
+    throw new JsonException(InvalidAdvisoryMessage);
+
+ValidateTargets(advisory.AffectedTargets);
+ValidateText(advisory);
+ValidateVersionRange(advisory);
+```
+
 ### Early Returns
 - **Prefer guard clauses** with early returns over nested conditionals
 - **Keep returns simple** - avoid complex expressions in return statements

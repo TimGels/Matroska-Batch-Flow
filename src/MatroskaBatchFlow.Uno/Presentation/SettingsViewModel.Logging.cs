@@ -7,6 +7,9 @@ namespace MatroskaBatchFlow.Uno.Presentation;
 /// </summary>
 public partial class SettingsViewModel
 {
+    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to save the critical advisory preference")]
+    private partial void LogSaveAdvisoryPreferenceFailed(Exception ex);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to save MkvPropedit path enabled setting")]
     private partial void LogSaveMkvPropeditPathEnabledFailed(Exception ex);
 

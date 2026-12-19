@@ -171,6 +171,15 @@ Consistency rules that compare track properties across files use the **rolling r
 - Automatic discovery: All rules registered in DI container
 - Sequential execution: Rules applied in registration order
 
+## Critical application advisories
+
+- `View advisory` opens the trusted `/advisories/<id>/` article generated from Markdown when a current link is available. `Version details` always shows the ID, installed version, affected range and first fix locally, independently of network connectivity.
+- Construct `CriticalAdvisoryService` on the UI thread. It captures that synchronization context for both the warning list and `WarningsChanged`, including when a worker starts the check. Publish cached warnings immediately on the UI thread, then refresh `/updates/v1.json` in the background if due. Withhold links while refreshing stale data or after a failed check. A successful empty feed withdraws warnings. Both Store and non-Store users can disable checks and prompts independently of regular release notifications.
+- Register `WritableJsonSettings<UpdateCache>` as `ISnapshotStore<UpdateCache>` so the manifest and retry state are read and replaced together under the file lock. On failure preserve the latest saved manifest, not the instance's stale copy. Keep `IWritableSettings<UserSettings>` on field-level merges.
+- `ReleaseTarget` identifies a three-part version, OS, process architecture, framework, distribution and optional installation method. `affectedTargets` is an OR of partial matches, each an AND of the supplied fields. Omitted fields are wildcards, explicit nulls are invalid. Only compatible packages can block recommendations for an unlabelled build. Re-evaluate on every launch, even when the installer and ZIP share a cached feed.
+- Use only matching `releases`, including explicitly confirmed `microsoftStore` entries for Store installations. For a shared direct release, preserve the current installation method when checking all active risks. An unknown method never triggers an installation-specific warning but prevents a recommendation when a package risk could apply. Never fall back between Skia and WinAppSDK.
+- Critical advisories are not validation findings. Keep the advisory button on the left of the command bar without shifting the centered commands or taking space from page content. Its flyout lists all current advisories even when Apply is unavailable. Show the dialog once per advisory ID per session, deferring new warnings until the batch gate is released. Apply never starts or waits for a network check, prompts for advisory confirmation or blocks on advisories.
+
 ## Batch Processing Progress and Cancellation
 
 ### Progress plumbing

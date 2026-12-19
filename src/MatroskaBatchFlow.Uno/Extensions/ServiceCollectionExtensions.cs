@@ -8,6 +8,7 @@ using MatroskaBatchFlow.Core.Services.Pipeline;
 using MatroskaBatchFlow.Core.Services.Processing;
 using MatroskaBatchFlow.Uno.Activation;
 using MatroskaBatchFlow.Uno.Contracts.Services;
+using MatroskaBatchFlow.Uno.Models;
 using MatroskaBatchFlow.Uno.Presentation.Dialogs;
 using MatroskaBatchFlow.Uno.Services;
 using MatroskaBatchFlow.Uno.Services.Pipeline;
@@ -66,6 +67,14 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<IFilePickerDialogService, FilePickerDialogService>();
             services.AddSingleton<ITaskbarProgressService, TaskbarProgressService>();
             services.AddSingleton<IExternalLinkService, ExternalLinkService>();
+            services.AddSingleton<ISnapshotStore<UpdateCache>, WritableJsonSettings<UpdateCache>>();
+            services.AddSingleton<ICriticalAdvisoryService>(sp => new CriticalAdvisoryService(
+                sp.GetRequiredService<IWritableSettings<UserSettings>>(),
+                sp.GetRequiredService<ISnapshotStore<UpdateCache>>(),
+                AppEnvironmentHelper.GetReleaseTarget(sp.GetRequiredService<ILogger<CriticalAdvisoryService>>()),
+                new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false },
+                TimeProvider.System,
+                sp.GetRequiredService<ILogger<CriticalAdvisoryService>>()));
             services.AddSingleton<IBatchReportStore, InMemoryBatchReportStore>();
             services.AddSingleton<IBatchHistoryService>(sp => new BatchHistoryService(
                 Path.Combine(AppPathHelper.GetLocalAppDataFolder(), "BatchHistory.json"),

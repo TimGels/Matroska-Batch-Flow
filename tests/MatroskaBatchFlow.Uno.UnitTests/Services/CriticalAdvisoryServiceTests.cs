@@ -1,0 +1,365 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using MatroskaBatchFlow.Core.Models;
+using MatroskaBatchFlow.Uno.Models;
+using MatroskaBatchFlow.Uno.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MatroskaBatchFlow.Uno.UnitTests.Services;
+
+public sealed class CriticalAdvisoryServiceTests : IDisposable
+{
+    private const string Feed = """
+        {
+          "schemaVersion": 1,
+          "releases": [
+            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3"},
+            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.2"},
+            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.4"},
+            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"microsoftStore","installation":"msix","version":"1.2.2"}
+          ],
+          "advisories": [
+            {"id":"A", "affectedFrom":"1.2.0", "fixedVersion":"1.2.2", "title":"Risk A", "message":"Avoid A",
+             "detailsUrl":"https://matroskabatchflow.com/advisories/A/"},
+            {"id":"B", "affectedFrom":"1.2.2", "affectedBefore":"1.2.3", "title":"Risk B", "message":"Avoid B",
+             "detailsUrl":"https://matroskabatchflow.com.evil.example/advisories/B"},
+            {"id":"C", "affectedFrom":"1.2.4", "title":"Risk C", "message":"Avoid C"}
+          ]
+        }
+        """;
+
+    private readonly string _directory = Directory.CreateTempSubdirectory("mbf-advisories-").FullName;
+    private readonly Clock _clock = new();
+    private static readonly ReleaseTarget Installer = new(new Version(1, 2, 1), "windows", "x64", "winappsdk", "direct", "installer");
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public async Task CheckAsync_FromWorker_PublishesCachedFreshAndClearedWarningsOnTheUiThread()
+    {
+        using var first = Create(Installer);
+        await first.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+
+        var uiThread = Environment.CurrentManagedThreadId;
+        var notifications = new List<(int Thread, int Count, bool HasLink)>();
+        using var callbacks = new BlockingCollection<Action>();
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new UiContext(callbacks));
+        Task worker;
+        try
+        {
+            using var service = Create(Installer);
+            service.WarningsChanged += (_, _) =>
+            {
+                var hasLink = service.Warnings.FirstOrDefault()?.DetailsUri is not null;
+                notifications.Add((Environment.CurrentManagedThreadId, service.Warnings.Count, hasLink));
+            };
+
+            worker = Task.Run(async () =>
+            {
+                try
+                {
+                    await service.CheckAsync();
+                    await service.SetEnabledAsync(false);
+                }
+                finally
+                {
+                    callbacks.CompleteAdding();
+                }
+            }, TestContext.Current.CancellationToken);
+
+            foreach (var callback in callbacks.GetConsumingEnumerable(TestContext.Current.CancellationToken))
+            {
+                callback();
+            }
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
+
+        await worker;
+        Assert.Equal([(uiThread, 1, false), (uiThread, 1, true), (uiThread, 0, false)], notifications);
+    }
+
+    [Fact]
+    public async Task CheckAsync_ReevaluatesCachedRangesAndAllCandidatesForEachInstallation()
+    {
+        using var first = Create(Installer with { Version = new Version(1, 2, 0) });
+        await first.CheckAsync();
+        var warning = Assert.Single(first.Warnings);
+        Assert.Equal("A", warning.Advisory.Id);
+        Assert.Equal("https://matroskabatchflow.com/advisories/A/", warning.DetailsUri?.AbsoluteUri);
+        Assert.Equal("https://matroskabatchflow.com/releases/1.2.3", warning.UpdateUri?.AbsoluteUri);
+
+        var transport = new Transport();
+        using var second = Create(Installer with { Version = new Version(1, 2, 2) }, transport);
+        await second.CheckAsync();
+        var next = Assert.Single(second.Warnings);
+        Assert.Equal("B", next.Advisory.Id);
+        Assert.Null(next.DetailsUri);
+        Assert.Equal(new Version(1, 2, 3), next.RecommendedVersion);
+        Assert.Equal(0, transport.Requests);
+
+        using var fixedBuild = Create(Installer with { Version = new Version(1, 2, 3) });
+        await fixedBuild.CheckAsync();
+        Assert.Empty(fixedBuild.Warnings);
+    }
+
+    [Fact]
+    public async Task CheckAsync_RefreshesAllMatchingAdvisoriesEvenWithoutCompatibleDownloads()
+    {
+        var transport = new Transport
+        {
+            Body = FeedWith("advisories", "id", "C", risk => risk["affectedFrom"] = "1.2.0")
+        };
+        using var service = Create(Installer with { Framework = "skia", Installation = null }, transport);
+        await service.CheckAsync();
+        Assert.Equal(["A", "C"], service.Warnings.Select(w => w.Advisory.Id));
+        Assert.All(service.Warnings, warning => Assert.Null(warning.UpdateUri));
+
+        _clock.Now += TimeSpan.FromDays(1);
+        transport.Body = FeedWith("advisories", "id", "A", risk => risk["message"] = "Corrected precautions");
+        await service.CheckAsync();
+        Assert.Equal("Corrected precautions", Assert.Single(service.Warnings).Advisory.Message);
+    }
+
+    [Fact]
+    public async Task CheckAsync_OnlyOffersAConfirmedUnaffectedStoreVersion()
+    {
+        var transport = new Transport();
+        using var service = Create(Installer with { Distribution = "microsoftStore", Installation = "msix" }, transport);
+        await service.CheckAsync();
+        Assert.Null(Assert.Single(service.Warnings).UpdateUri);
+
+        _clock.Now += TimeSpan.FromDays(1);
+        transport.Body = FeedWith("releases", "distribution", "microsoftStore", release => release["version"] = "1.2.3");
+        await service.CheckAsync();
+        var warning = Assert.Single(service.Warnings);
+        Assert.Equal("https://apps.microsoft.com/detail/9N7D1LQR2WP2", warning.UpdateUri?.AbsoluteUri);
+        Assert.NotNull(warning.DetailsUri);
+    }
+
+    [Fact]
+    public async Task CheckAsync_SharedFeedSeparatesInstallerWarningsFromStandaloneRisks()
+    {
+        var transport = new Transport
+        {
+            Body = """
+                {
+                  "schemaVersion": 1,
+                  "releases": [
+                    {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3"}
+                  ],
+                  "advisories": [
+                    {"id":"general","affectedFrom":"1.2.0","fixedVersion":"1.2.3","title":"Risk","message":"All builds"},
+                    {"id":"setup","affectedFrom":"1.2.0","fixedVersion":"1.2.3","title":"Risk","message":"Setup",
+                     "affectedTargets":[{"installation":"installer"}]},
+                    {"id":"zip","affectedFrom":"1.2.3","title":"Risk","message":"ZIP",
+                     "affectedTargets":[{"platform":"windows","installation":"standalone"}]}
+                  ]
+                }
+                """
+        };
+        using var installed = Create(Installer, transport);
+        await installed.CheckAsync();
+        Assert.Equal(["general", "setup"], installed.Warnings.Select(w => w.Advisory.Id));
+        Assert.All(installed.Warnings, warning => Assert.Equal(new Version(1, 2, 3), warning.RecommendedVersion));
+
+        foreach (var method in new string?[] { "standalone", null })
+        {
+            var cached = new Transport();
+            using var copy = Create(Installer with { Installation = method }, cached);
+            await copy.CheckAsync();
+            var warning = Assert.Single(copy.Warnings);
+            Assert.Equal("general", warning.Advisory.Id);
+            Assert.Null(warning.UpdateUri);
+            Assert.Equal(0, cached.Requests);
+        }
+    }
+
+    [Theory]
+    [InlineData("not JSON")]
+    [InlineData("""{"schemaVersion":1,"advisories":[]}""")]
+    [InlineData("""{"schemaVersion":1,"advisories":[null],"releases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"advisories":null,"releases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"advisories":[],"releases":[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"v1.2.3"}]}""")]
+    [InlineData("""{"schemaVersion":2,"advisories":[],"releases":[]}""")]
+    [InlineData(null)]
+    public async Task CheckAsync_RetainsWarningsAcrossFailuresUntilAValidWithdrawal(string? invalid)
+    {
+        using var first = Create(Installer);
+        await first.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        var transport = new Transport { Body = invalid };
+        using var service = Create(Installer, transport);
+        await service.CheckAsync();
+        var warning = Assert.Single(service.Warnings);
+        Assert.Equal("Avoid A", warning.Advisory.Message);
+        Assert.Equal("A", warning.Advisory.Id);
+        Assert.Equal(new Version(1, 2, 0), warning.Advisory.AffectedFrom);
+        Assert.Equal(new Version(1, 2, 2), warning.Advisory.FixedVersion);
+        Assert.Null(warning.UpdateUri);
+        Assert.Null(warning.DetailsUri);
+
+        transport.Body = """{"schemaVersion":1,"advisories":[],"releases":[]}""";
+        _clock.Now += TimeSpan.FromMinutes(119);
+        await service.CheckAsync();
+        Assert.Equal(1, transport.Requests);
+        _clock.Now += TimeSpan.FromMinutes(1);
+        await service.CheckAsync();
+        Assert.Equal(2, transport.Requests);
+        Assert.Empty(service.Warnings);
+    }
+
+    [Fact]
+    public async Task CheckAsync_SuccessAfterAnotherInstancesFailure_RestoresLinksAndNormalInterval()
+    {
+        using var offline = Create(Installer, new Transport { Body = null });
+        using var online = Create(Installer);
+        await offline.CheckAsync();
+        _clock.Now += TimeSpan.FromMinutes(1);
+        await online.CheckAsync();
+
+        _clock.Now += TimeSpan.FromHours(2);
+        var transport = new Transport();
+        using var restarted = Create(Installer, transport);
+        await restarted.CheckAsync();
+
+        Assert.Equal(0, transport.Requests);
+        Assert.NotNull(Assert.Single(restarted.Warnings).UpdateUri);
+    }
+
+    [Fact]
+    public async Task CheckAsync_FailureAfterAnotherInstancesSuccess_RetainsTheLatestWarningWithoutLinks()
+    {
+        using var initial = Create(Installer);
+        await initial.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        using var offline = Create(Installer, new Transport { Body = null });
+        using var online = Create(Installer, new Transport
+        {
+            Body = FeedWith("advisories", "id", "A", risk => risk["message"] = "Corrected warning")
+        });
+
+        await online.CheckAsync();
+        _clock.Now += TimeSpan.FromMinutes(1);
+        await offline.CheckAsync();
+        Assert.Equal("Corrected warning", Assert.Single(offline.Warnings).Advisory.Message);
+
+        var transport = new Transport();
+        using var restarted = Create(Installer, transport);
+        await restarted.CheckAsync();
+        Assert.Equal(0, transport.Requests);
+        var warning = Assert.Single(restarted.Warnings);
+        Assert.Equal("Corrected warning", warning.Advisory.Message);
+        Assert.Null(warning.UpdateUri);
+    }
+
+    [Fact]
+    public async Task CheckAsync_ExpiredWarningIsAvailableBeforeNetworkAndRemovedBySuccessfulWithdrawal()
+    {
+        using var first = Create(Installer);
+        await first.CheckAsync();
+        _clock.Now += TimeSpan.FromDays(1);
+        var transport = new Transport
+        {
+            Hold = true,
+            Body = """{"schemaVersion":1,"advisories":[],"releases":[]}"""
+        };
+        using var service = Create(Installer, transport);
+
+        var refresh = service.CheckAsync();
+        var cached = Assert.Single(service.Warnings);
+        Assert.Equal("A", cached.Advisory.Id);
+        Assert.Null(cached.UpdateUri);
+        await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.False(refresh.IsCompleted);
+
+        transport.Resume.SetResult();
+        await refresh;
+        Assert.Empty(service.Warnings);
+        Assert.Equal(1, transport.Requests);
+    }
+
+    [Fact]
+    public async Task SetEnabledAsync_OptOutCancelsSharedCheckAndSurvivesRestart()
+    {
+        var transport = new Transport { Hold = true };
+        using var service = Create(Installer, transport);
+        var first = service.CheckAsync();
+        Assert.Same(first, service.CheckAsync());
+        await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await service.SetEnabledAsync(false);
+        await first;
+        Assert.Equal(1, transport.Requests);
+        Assert.Empty(service.Warnings);
+
+        var next = new Transport();
+        using var restarted = Create(Installer, next);
+        await restarted.CheckAsync();
+        Assert.False(restarted.Enabled);
+        Assert.Equal(0, next.Requests);
+        await restarted.SetEnabledAsync(true);
+        await restarted.PendingCheck;
+        Assert.Single(restarted.Warnings);
+        await restarted.SetEnabledAsync(false);
+        Assert.Empty(restarted.Warnings);
+    }
+
+    private static string FeedWith(string collection, string key, string value, Action<JsonObject> edit)
+    {
+        var feed = JsonNode.Parse(Feed)!.AsObject();
+        var item = feed[collection]!.AsArray().Single(node => (string?)node![key] == value);
+        edit(item!.AsObject());
+        return feed.ToJsonString();
+    }
+
+    private CriticalAdvisoryService Create(ReleaseTarget installed, Transport? transport = null) =>
+        new(Settings<UserSettings>(), Settings<UpdateCache>(), installed,
+            transport ?? new Transport(), _clock, NullLogger<CriticalAdvisoryService>.Instance);
+
+    private WritableJsonSettings<T> Settings<T>() where T : class, new() =>
+        new(NullLogger<WritableJsonSettings<T>>.Instance, Path.Combine(_directory, $"{typeof(T).Name}.json"));
+
+    private sealed class UiContext(BlockingCollection<Action> callbacks) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => callbacks.Add(() => d(state));
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class Transport : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+        public string? Body { get; set; } = Feed;
+        public bool Hold { get; init; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            Started.TrySetResult();
+            if (Hold)
+            {
+                await Resume.Task.WaitAsync(cancellationToken);
+            }
+
+            if (Body is null)
+                throw new HttpRequestException("Offline");
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(Body, Encoding.UTF8, "application/json")
+            };
+        }
+    }
+}
