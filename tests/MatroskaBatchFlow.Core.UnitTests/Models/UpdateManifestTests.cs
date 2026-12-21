@@ -125,6 +125,31 @@ public sealed class UpdateManifestTests
         Assert.Equal("stable", Assert.Single(manifest.Releases).Channel);
     }
 
+    [Fact]
+    public void ParseAdvisoryFeed_FlatReleasesSkipUnknownChannelsWithoutBlockingWithdrawal()
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["advisories"]!.AsArray().Clear();
+        feed["availableReleases"] = JsonNode.Parse("""
+            [
+              {"version":"1.4.0-nightly.1","channel":"nightly","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"},
+              {"version":"1.3.0-beta.1","channel":"preview","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"},
+              {"version":"1.2.0","channel":"stable","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"},
+              {"version":"1.1.0","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"}
+            ]
+            """);
+
+        var errors = new List<JsonException>();
+        var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
+
+        Assert.Empty(errors);
+        Assert.Empty(manifest.Advisories);
+        Assert.Equal(["preview", "stable", null], manifest.Releases.Select(release => release.Channel));
+
+        feed["availableReleases"]![0]!["channel"] = "nightly-build";
+        Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("nightly-build")]

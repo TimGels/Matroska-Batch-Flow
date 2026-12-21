@@ -326,12 +326,14 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             throw new JsonException(InvalidReleaseMessage);
         }
 
-        return releases.Select(release =>
-        {
-            var target = new ReleaseTarget(
-                release.Version, release.Platform, release.Architecture, release.Framework, release.Distribution, release.Installation);
-            return release.Channel is null ? target : target with { Channel = release.Channel };
-        }).ToArray();
+        return releases
+            .Where(release => release.Channel is null or "stable" or "preview")
+            .Select(release =>
+            {
+                var target = new ReleaseTarget(
+                    release.Version, release.Platform, release.Architecture, release.Framework, release.Distribution, release.Installation);
+                return release.Channel is null ? target : target with { Channel = release.Channel };
+            }).ToArray();
     }
 
     private static bool IsValidLegacyRelease(LegacyReleaseTarget? release) =>
@@ -341,7 +343,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         && IsIdentifier(release.Architecture)
         && IsIdentifier(release.Framework)
         && IsIdentifier(release.Distribution)
-        && (release.Channel is null or "stable" or "preview")
+        && (release.Channel is null || IsIdentifier(release.Channel))
         && (release.Installation is null || IsIdentifier(release.Installation));
 
     private static bool IsValidReleaseTarget(ReleaseTargetFeed? target) =>
