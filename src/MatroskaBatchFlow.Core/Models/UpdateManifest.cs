@@ -132,9 +132,11 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             return ParseAdvisoryFeed(root, reportInvalidReleases);
         }
 
-        if (root.TryGetProperty("advisories", out _) && root.TryGetProperty("releases", out _))
+        if (root.TryGetProperty("advisories", out _))
         {
-            return ParseLegacyCombinedFeed(root);
+            return root.TryGetProperty("releases", out _)
+                ? ParseLegacyCombinedFeed(root)
+                : ParseAdvisoryFeed(root, reportInvalidReleases);
         }
 
         if (root.TryGetProperty("releases", out _))
@@ -295,7 +297,12 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                 var seenInstallations = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var installation in target.Installations)
                 {
-                    if (!IsIdentifier(installation) || !seenInstallations.Add(installation))
+                    if (installation is null || !IsIdentifier(installation))
+                    {
+                        throw new JsonException(InvalidReleaseMessage);
+                    }
+
+                    if (!seenInstallations.Add(installation))
                     {
                         throw new JsonException(InvalidReleaseMessage);
                     }

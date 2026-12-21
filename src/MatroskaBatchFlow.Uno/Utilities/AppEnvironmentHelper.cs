@@ -107,9 +107,12 @@ public static partial class AppEnvironmentHelper
     {
         var informationalVersion = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (informationalVersion is not null
-            && NuGetVersion.TryParse(informationalVersion, out var version)
-            && version.Version.Revision == -1)
+        return GetSemanticApplicationVersion(informationalVersion, fallback);
+    }
+
+    internal static NuGetVersion GetSemanticApplicationVersion(string? informationalVersion, Version? fallback)
+    {
+        if (NuGetVersion.TryParse(informationalVersion, out var version) && !version.IsLegacyVersion)
         {
             return version;
         }
