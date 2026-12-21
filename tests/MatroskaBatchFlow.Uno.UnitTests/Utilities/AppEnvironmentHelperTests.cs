@@ -6,6 +6,17 @@ namespace MatroskaBatchFlow.Uno.UnitTests.Utilities;
 public sealed class AppEnvironmentHelperTests
 {
     [Theory]
+    [InlineData("1.2.3-beta.1+build", "1.2.3-beta.1+build")]
+    [InlineData("1.2.3.4", "2.0.0")]
+    [InlineData(null, "2.0.0")]
+    public void GetSemanticApplicationVersion_PrefersInformationalSemVer(string? informationalVersion, string expected)
+    {
+        var version = AppEnvironmentHelper.GetSemanticApplicationVersion(informationalVersion, new Version(2, 0, 0, 0));
+
+        Assert.Equal(expected, version.ToFullString());
+    }
+
+    [Theory]
     [InlineData("""{"distribution":"direct","installation":"standalone"}""", "standalone")]
     [InlineData("""{"distribution":"direct","installation":"\uD800"}""", null)]
     [InlineData("""{"distribution":"\uDC00","installation":"installer"}""", null)]

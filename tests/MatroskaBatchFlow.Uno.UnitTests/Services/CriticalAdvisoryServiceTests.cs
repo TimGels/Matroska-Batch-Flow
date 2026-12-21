@@ -291,6 +291,40 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("""
+        ,"availableReleases":[{"version":"1.2.2","channel":"stable","targets":[
+          {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":[null]}
+        ]}]
+        """)]
+    public async Task CheckAsync_MissingOrNullInstallationCandidates_PreserveWarningsAfterOfflineRestart(string candidates)
+    {
+        var transport = new Transport
+        {
+            Body = $$"""
+                {"schemaVersion":1,"revision":"123","advisories":[
+                  {"id":"A","title":"Risk","message":"Avoid A","affectedFrom":"1.2.0","fixedVersion":"1.2.2"}
+                ]{{candidates}}}
+                """
+        };
+        using (var first = Create(Installer, transport))
+        {
+            await first.CheckAsync();
+            Assert.Null(Assert.Single(first.Warnings).UpdateUri);
+        }
+
+        _clock.Now += TimeSpan.FromDays(2);
+        var offline = new Transport { Body = null };
+        using var restarted = Create(Installer, offline);
+        await restarted.CheckAsync();
+
+        Assert.Equal(1, offline.Requests);
+        var warning = Assert.Single(restarted.Warnings);
+        Assert.Equal("A", warning.Advisory.Id);
+        Assert.Null(warning.UpdateUri);
+    }
+
     [Fact]
     public async Task CheckAsync_OfflineWithCombinedCache_RetainsWarningsUntilDedicatedFeedWithdrawsThem()
     {
