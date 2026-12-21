@@ -154,6 +154,29 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckAsync_AcceptsAFeedLargerThanTheFormerQuarterMebibyteLimit()
+    {
+        var feed = JsonNode.Parse(Feed)!.AsObject();
+        var releases = feed["availableReleases"]!.AsArray();
+        for (var patch = 0; patch < 10000; patch++)
+        {
+            releases.Add(new JsonObject
+            {
+                ["platform"] = "windows", ["architecture"] = "x64", ["framework"] = "winappsdk",
+                ["distribution"] = "direct", ["version"] = $"0.0.{patch}"
+            });
+        }
+
+        var body = feed.ToJsonString();
+        Assert.True(Encoding.UTF8.GetByteCount(body) > 1024 * 1024);
+        using var service = Create(Installer, new Transport { Body = body });
+
+        await service.CheckAsync();
+
+        Assert.Equal(["A"], service.Warnings.Select(w => w.Advisory.Id));
+    }
+
+    [Fact]
     public async Task CheckAsync_OnlyOffersAConfirmedUnaffectedStoreVersion()
     {
         var transport = new Transport();
