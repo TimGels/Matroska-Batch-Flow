@@ -22,11 +22,27 @@ public sealed record CriticalAdvisory(
     string Id, NuGetVersion AffectedFrom, string Title, string Message,
     NuGetVersion? AffectedBefore = null, NuGetVersion? FixedVersion = null, string? Precautions = null, string? DetailsUrl = null)
 {
+    // Add a requirement here once this build evaluates the feed feature it names.
+    private static readonly string[] SupportedRequirements = [];
+
     /// <summary>
     /// Gets alternative sets of target restrictions. Omit to warn every build in the version range.
     /// </summary>
     [DisallowNull]
     public AdvisoryTarget[]? AffectedTargets { get; init; }
+
+    /// <summary>
+    /// Gets the feed features needed to evaluate this advisory's conditions exactly.
+    /// </summary>
+    [DisallowNull]
+    public string[]? Requires { get; init; }
+
+    /// <summary>
+    /// Gets whether this build cannot evaluate some of the advisory's conditions.
+    /// </summary>
+    [JsonIgnore]
+    public bool HasUnsupportedRequirements =>
+        Requires?.Any(requirement => !SupportedRequirements.Contains(requirement, StringComparer.Ordinal)) == true;
 
     /// <summary>
     /// Determines whether this installation is known to be affected.
@@ -46,6 +62,12 @@ public sealed record CriticalAdvisory(
         if (exclusiveEnd is not null && SemVerComparer.Compare(target.Version, exclusiveEnd) >= 0)
         {
             return false;
+        }
+
+        // Conditions this build cannot evaluate must broaden the warning, never hide it.
+        if (HasUnsupportedRequirements)
+        {
+            return true;
         }
 
         return AffectedTargets is null
@@ -75,13 +97,9 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         RespectNullableAnnotations = true,
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { DisallowNullSelectors } },
         AllowDuplicateProperties = false,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        // Newer feeds may add fields. Ignoring one can only broaden a target rule; meaning changes use Requires.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip,
         Converters = { new SemanticVersionJsonConverter() }
-    };
-
-    private static readonly JsonSerializerOptions ReleaseOptions = new(Options)
-    {
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
     };
 
     /// <summary>
@@ -108,14 +126,15 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             throw new JsonException("Invalid manifest.");
         }
 
-        if (root.TryGetProperty("advisories", out _) && root.TryGetProperty("releases", out _))
-        {
-            return ParseLegacyCombinedFeed(root);
-        }
-
+        // Check the current feed first: a future advisory feed may add a top-level releases field.
         if (root.TryGetProperty("availableReleases", out _))
         {
             return ParseAdvisoryFeed(root, reportInvalidReleases);
+        }
+
+        if (root.TryGetProperty("advisories", out _) && root.TryGetProperty("releases", out _))
+        {
+            return ParseLegacyCombinedFeed(root);
         }
 
         if (root.TryGetProperty("releases", out _))
@@ -207,7 +226,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         var first = element[0];
         if (first.ValueKind == JsonValueKind.Object && first.TryGetProperty("targets", out _))
         {
-            var grouped = element.Deserialize<VersionedRelease[]>(ReleaseOptions)
+            var grouped = element.Deserialize<VersionedRelease[]>(Options)
                 ?? throw new JsonException(InvalidReleaseMessage);
             return FlattenAndValidateReleases(grouped);
         }
@@ -222,12 +241,18 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         var flattened = new List<ReleaseTarget>();
         foreach (var release in releases)
         {
-            if (release is null || !TryParseSemanticVersion(release.Version, out var version))
+            if (release is null || !IsIdentifier(release.Channel))
             {
                 throw new JsonException(InvalidReleaseMessage);
             }
 
+            // This build does not follow channels added later, so it cannot be offered their releases.
             if (release.Channel is not ("stable" or "preview"))
+            {
+                continue;
+            }
+
+            if (!TryParseSemanticVersion(release.Version, out var version))
             {
                 throw new JsonException(InvalidReleaseMessage);
             }
@@ -343,6 +368,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             }
 
             ValidateTargets(advisory.AffectedTargets);
+            ValidateRequirements(advisory.Requires);
             ValidateText(advisory);
             ValidateVersionRange(advisory);
         }
@@ -375,6 +401,12 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     /// <returns>The recommended version, or <see langword="null"/> if none qualifies.</returns>
     public NuGetVersion? Recommend(ReleaseTarget installed)
     {
+        // Without understanding an advisory's conditions, no release can be shown to be safe from it.
+        if (Advisories.Any(item => item.HasUnsupportedRequirements && item.Affects(installed)))
+        {
+            return null;
+        }
+
         NuGetVersion? newest = null;
         foreach (var release in Releases)
         {
@@ -439,8 +471,22 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             return false;
         }
 
+        // A rule with only fields added by newer feeds keeps no known restriction and warns every build.
         string?[] fields = [target.Platform, target.Architecture, target.Framework, target.Distribution, target.Installation];
-        return fields.Any(field => field is not null) && fields.All(field => field is null || IsIdentifier(field));
+        return fields.All(field => field is null || IsIdentifier(field));
+    }
+
+    private static void ValidateRequirements(string[]? requirements)
+    {
+        if (requirements is null)
+        {
+            return;
+        }
+
+        if (requirements.Length == 0 || !requirements.All(requirement => requirement is not null && IsIdentifier(requirement)))
+        {
+            throw new JsonException(InvalidAdvisoryMessage);
+        }
     }
 
     private static void ValidateText(CriticalAdvisory advisory)
