@@ -68,7 +68,6 @@ public sealed record ReleaseTarget(
             {
                 "windows" => Installation is "installer" or "standalone",
                 "linux" => Installation is "appImage" or "deb",
-                "macos" => Installation == "dmg",
                 _ => false
             },
             _ => false
@@ -109,7 +108,6 @@ public sealed record AdvisoryTarget(
         return Installation switch
         {
             "appImage" or "deb" => target.Platform == "linux",
-            "dmg" => target.Platform == "macos",
             "msix" => target.Platform == "windows",
             _ => true
         };

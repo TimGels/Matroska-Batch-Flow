@@ -36,8 +36,7 @@ public static partial class AppEnvironmentHelper
         var version = GetApplicationVersion();
         var release = new ReleaseTarget(
             GetSemanticApplicationVersion(version),
-            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" :
-                OperatingSystem.IsMacOS() ? "macos" : "unknown",
+            OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : "unknown",
             RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
             PlatformInfo.IsSkia ? "skia" : PlatformInfo.IsWinAppSDK ? "winappsdk" : "unknown",
             "direct");
@@ -70,7 +69,7 @@ public static partial class AppEnvironmentHelper
             if (marker?.Distribution != "direct")
                 throw new JsonException("Expected a direct distribution marker.");
 
-            if (marker.Installation is not ("installer" or "standalone" or "appImage" or "deb" or "dmg"))
+            if (marker.Installation is not ("installer" or "standalone" or "appImage" or "deb"))
                 throw new JsonException("Invalid direct installation method.");
 
             return marker.Installation;

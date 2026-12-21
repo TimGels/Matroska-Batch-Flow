@@ -10,7 +10,6 @@ public sealed class UpdateManifestTests
     [Theory]
     [InlineData("linux", "x64", "skia", "direct", true)]
     [InlineData("linux", "arm64", "skia", "direct", false)]
-    [InlineData("macos", "x64", "skia", "direct", false)]
     [InlineData("windows", "x64", "winappsdk", "direct", false)]
     [InlineData("windows", "x64", "winappsdk", "microsoftStore", true)]
     public void Affects_RequiresAllFieldsWithinOneOfTheListedTargets(
@@ -78,12 +77,10 @@ public sealed class UpdateManifestTests
     [Theory]
     [InlineData("windows", "deb", true)]
     [InlineData("windows", "appImage", true)]
-    [InlineData("windows", "dmg", true)]
     [InlineData("windows", "installer", false)]
     [InlineData("windows", "standalone", false)]
     [InlineData("linux", "deb", false)]
     [InlineData("linux", "msix", true)]
-    [InlineData("macos", "dmg", false)]
     public void Recommend_UnlabelledCopy_OnlyWithholdsUpdatesForPossiblePackages(
         string platform, string installation, bool canRecommend)
     {
@@ -115,9 +112,22 @@ public sealed class UpdateManifestTests
         Assert.Equal(channel, Assert.Single(manifest.Releases).Channel);
     }
 
+    [Fact]
+    public void Parse_SkipsReleasesFromChannelsThisBuildDoesNotFollow()
+    {
+        var feed = CreateAdvisoryFeed();
+        var nightly = feed["availableReleases"]![0]!.DeepClone();
+        nightly["version"] = "1.2.0-nightly.1";
+        nightly["channel"] = "nightly";
+        feed["availableReleases"]!.AsArray().Add(nightly);
+
+        var manifest = UpdateManifest.Parse(feed.ToJsonString());
+        Assert.Equal("stable", Assert.Single(manifest.Releases).Channel);
+    }
+
     [Theory]
-    [InlineData("nightly")]
     [InlineData("")]
+    [InlineData("nightly-build")]
     [InlineData(null)]
     public void ParseAdvisoryFeed_InvalidChannelPreservesWarningsButCannotConfirmWithdrawal(string? channel)
     {
@@ -154,9 +164,7 @@ public sealed class UpdateManifestTests
     [Theory]
     [InlineData("null")]
     [InlineData("[]")]
-    [InlineData("[{}]")]
     [InlineData("[null]")]
-    [InlineData("""[{"instalation":"installer"}]""")]
     [InlineData("""[{"architecture":""}]""")]
     [InlineData("""[{"platform":"windows","installation":null}]""")]
     [InlineData("""[{"platform":null,"framework":"skia"}]""")]
@@ -289,10 +297,48 @@ public sealed class UpdateManifestTests
     }
 
     [Fact]
-    public void Parse_RejectsUnknownAdvisoryFields()
+    public void Parse_IgnoresUnknownFieldsByWideningTargetRules()
     {
         var feed = CreateAdvisoryFeed();
+        feed["futureFeedField"] = true;
         feed["advisories"]![0]!["futureField"] = true;
+        feed["advisories"]![0]!["affectedTargets"] = JsonNode.Parse("""
+            [{"platform":"linux","futureTargetField":"x"},{"futureTargetField":"y"}]
+            """);
+
+        var advisory = Assert.Single(UpdateManifest.Parse(feed.ToJsonString()).Advisories);
+        var windows = new ReleaseTarget(NuGetVersion.Parse("1.0.0"), "windows", "x64", "winappsdk", "direct", "installer");
+        Assert.True(advisory.Affects(windows));
+    }
+
+    [Fact]
+    public void Parse_UnsupportedRequirementWarnsTheWholeRangeAndWithholdsRecommendations()
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["availableReleases"]![0]!["version"] = "1.2.0";
+        feed["advisories"]![0]!["requires"] = new JsonArray("futureCondition");
+        feed["advisories"]![0]!["affectedTargets"] = JsonNode.Parse("""[{"platform":"linux"}]""");
+
+        var manifest = UpdateManifest.Parse(feed.ToJsonString());
+        var installed = new ReleaseTarget(NuGetVersion.Parse("1.0.0"), "windows", "x64", "winappsdk", "direct", "installer");
+        var advisory = Assert.Single(manifest.Advisories);
+        Assert.True(advisory.Affects(installed));
+        Assert.False(advisory.Affects(installed with { Version = NuGetVersion.Parse("1.1.0") }));
+        Assert.Null(manifest.Recommend(installed));
+        Assert.Equal(NuGetVersion.Parse("1.2.0"), manifest.Recommend(installed with { Version = NuGetVersion.Parse("1.1.0") }));
+        Assert.Equal(NuGetVersion.Parse("1.2.0"), (manifest with { Advisories = [] }).Recommend(installed));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("[\"\"]")]
+    [InlineData("[null]")]
+    [InlineData("\"futureCondition\"")]
+    public void Parse_RejectsMalformedRequirements(string requires)
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["advisories"]![0]!["requires"] = JsonNode.Parse(requires);
 
         Assert.Throws<JsonException>(() => UpdateManifest.Parse(feed.ToJsonString()));
     }

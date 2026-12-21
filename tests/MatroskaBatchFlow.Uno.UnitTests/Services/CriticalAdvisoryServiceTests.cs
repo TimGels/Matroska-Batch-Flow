@@ -638,6 +638,31 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Empty(service.Warnings);
     }
 
+    [Fact]
+    public async Task CheckAsync_FutureFeedConditions_WarnTheWholeRangeWithoutUpdateLinksAcrossRestarts()
+    {
+        var transport = new Transport
+        {
+            Body = FeedWith("advisories", "id", "A", risk =>
+            {
+                risk["futureField"] = true;
+                risk["requires"] = new JsonArray("futureCondition");
+                risk["affectedTargets"] = JsonNode.Parse("""[{"platform":"linux"}]""");
+            })
+        };
+        using var first = Create(Installer, transport);
+        await first.CheckAsync();
+
+        using var restarted = Create(Installer, new Transport());
+        await restarted.CheckAsync();
+        foreach (var service in new[] { first, restarted })
+        {
+            var warning = Assert.Single(service.Warnings);
+            Assert.Equal("A", warning.Advisory.Id);
+            Assert.Null(warning.UpdateUri);
+        }
+    }
+
     private static string FeedWith(string collection, string key, string value, Action<JsonObject> edit)
     {
         var feed = JsonNode.Parse(Feed)!.AsObject();

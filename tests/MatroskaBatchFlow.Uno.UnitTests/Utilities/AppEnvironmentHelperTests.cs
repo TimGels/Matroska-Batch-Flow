@@ -11,6 +11,7 @@ public sealed class AppEnvironmentHelperTests
     [InlineData("""{"distribution":"\uDC00","installation":"installer"}""", null)]
     [InlineData("""{"distribution":"microsoftStore","installation":"installer"}""", null)]
     [InlineData("""{"distribution":"direct","installation":"msix"}""", null)]
+    [InlineData("""{"distribution":"direct","installation":"dmg"}""", null)]
     [InlineData("""{"distribution":"direct","installation":"installer","installation":"standalone"}""", null)]
     public void ReadInstallationMethod_OnlyAcceptsValidDirectMarkers(string json, string? expected)
     {
