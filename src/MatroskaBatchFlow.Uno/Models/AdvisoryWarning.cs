@@ -1,3 +1,5 @@
+using NuGet.Versioning;
+
 namespace MatroskaBatchFlow.Uno.Models;
 
 /// <summary>
@@ -7,7 +9,7 @@ namespace MatroskaBatchFlow.Uno.Models;
 /// <param name="DetailsUri">Approved advisory page, if available. Version details are always available locally.</param>
 /// <param name="RecommendedVersion">A newer, unaffected release, if available.</param>
 /// <param name="UpdateUri">The Store listing or the recommended version's page on the project website.</param>
-public sealed record AdvisoryWarning(CriticalAdvisory Advisory, Uri? DetailsUri, Version? RecommendedVersion, Uri? UpdateUri)
+public sealed record AdvisoryWarning(CriticalAdvisory Advisory, Uri? DetailsUri, NuGetVersion? RecommendedVersion, Uri? UpdateUri)
 {
     /// <summary>
     /// Gets the localized recommendation for the current installation.

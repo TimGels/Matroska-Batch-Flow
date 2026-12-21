@@ -1,3 +1,5 @@
+using NuGet.Versioning;
+
 namespace MatroskaBatchFlow.Uno.Helpers;
 
 /// <summary>
@@ -8,8 +10,8 @@ public static class ProjectLinks
     internal static Uri AdvisoryFeed { get; } = new("https://matroskabatchflow.com/advisories/v1.json");
     internal static Uri StoreListing { get; } = new("https://apps.microsoft.com/detail/9N7D1LQR2WP2");
 
-    internal static Uri ReleasePage(Version version) =>
-        new($"https://matroskabatchflow.com/releases/{version}");
+    internal static Uri ReleasePage(NuGetVersion version) =>
+        new($"https://matroskabatchflow.com/releases/{version.ToFullString()}");
 
     internal static Uri? AdvisoryDetails(string? url)
     {

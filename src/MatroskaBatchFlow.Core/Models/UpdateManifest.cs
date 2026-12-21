@@ -2,6 +2,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using System.Text.RegularExpressions;
+using NuGet.Versioning;
 
 namespace MatroskaBatchFlow.Core.Models;
 
@@ -17,8 +19,8 @@ namespace MatroskaBatchFlow.Core.Models;
 /// <param name="Precautions">Optional steps to avoid the risk.</param>
 /// <param name="DetailsUrl">Optional website article, subject to validation before opening.</param>
 public sealed record CriticalAdvisory(
-    string Id, Version AffectedFrom, string Title, string Message,
-    Version? AffectedBefore = null, Version? FixedVersion = null, string? Precautions = null, string? DetailsUrl = null)
+    string Id, NuGetVersion AffectedFrom, string Title, string Message,
+    NuGetVersion? AffectedBefore = null, NuGetVersion? FixedVersion = null, string? Precautions = null, string? DetailsUrl = null)
 {
     /// <summary>
     /// Gets alternative sets of target restrictions. Omit to warn every build in the version range.
@@ -35,12 +37,16 @@ public sealed record CriticalAdvisory(
 
     internal bool Matches(ReleaseTarget target, bool includeUncertainInstallation)
     {
-        if (target.Version < AffectedFrom)
+        if (SemVerComparer.Compare(target.Version, AffectedFrom) < 0)
+        {
             return false;
+        }
 
         var exclusiveEnd = AffectedBefore ?? FixedVersion;
-        if (exclusiveEnd is not null && target.Version >= exclusiveEnd)
+        if (exclusiveEnd is not null && SemVerComparer.Compare(target.Version, exclusiveEnd) >= 0)
+        {
             return false;
+        }
 
         return AffectedTargets is null
             || AffectedTargets.Any(rule => rule.Matches(target, includeUncertainInstallation));
@@ -48,15 +54,19 @@ public sealed record CriticalAdvisory(
 }
 
 /// <summary>
-/// Approved release candidates and active advisories published by the project website.
+/// Approved releases and active advisories published by the project website.
 /// </summary>
 /// <param name="SchemaVersion">The manifest format, not the application version.</param>
-/// <param name="Releases">Approved releases for each platform, architecture, framework and distribution.</param>
+/// <param name="Releases">Available release candidates and history-only targets for the installed application.</param>
 /// <param name="Advisories">All active critical advisories, including those affecting other versions.</param>
 public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases, CriticalAdvisory[] Advisories)
 {
     private const string InvalidAdvisoryMessage = "Invalid critical advisory.";
-    private const int MaxVersionComponent = 99_999;
+    private const string InvalidReleaseMessage = "Invalid release list.";
+
+    private static readonly Regex SemanticVersionPattern = new(
+        @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -66,12 +76,18 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { DisallowNullSelectors } },
         AllowDuplicateProperties = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new SemanticVersionJsonConverter() }
+    };
+
+    private static readonly JsonSerializerOptions ReleaseOptions = new(Options)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
     };
 
     /// <summary>
-    /// Reads a saved snapshot, including combined manifests cached before the feeds were separated.
+    /// Reads a feed or a saved snapshot, including combined manifests cached before the feeds were separated.
     /// </summary>
-    /// <param name="json">The v1 manifest.</param>
+    /// <param name="json">The feed or saved snapshot.</param>
     /// <returns>The validated manifest.</returns>
     /// <exception cref="JsonException">The manifest is incomplete, invalid or unsupported.</exception>
     public static UpdateManifest Parse(string json) => ParseCached(json, null);
@@ -87,16 +103,27 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     {
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
-        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("releases", out _))
+        if (root.ValueKind != JsonValueKind.Object)
         {
-            var legacy = root.Deserialize<UpdateManifest>(Options)
-                ?? throw new JsonException("Missing cached manifest.");
-            ValidateAdvisories(legacy.SchemaVersion, legacy.Advisories);
-            ValidateReleases(legacy.Releases);
-            return legacy;
+            throw new JsonException("Invalid manifest.");
         }
 
-        return ValidateFeed(root.Deserialize<AdvisoryFeed>(Options), reportInvalidReleases);
+        if (root.TryGetProperty("advisories", out _) && root.TryGetProperty("releases", out _))
+        {
+            return ParseLegacyCombinedFeed(root);
+        }
+
+        if (root.TryGetProperty("availableReleases", out _))
+        {
+            return ParseAdvisoryFeed(root, reportInvalidReleases);
+        }
+
+        if (root.TryGetProperty("releases", out _))
+        {
+            return ParseUpdateFeed(root);
+        }
+
+        throw new JsonException("Invalid manifest.");
     }
 
     /// <summary>
@@ -106,24 +133,31 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     /// <param name="reportInvalidReleases">Reports why no update can be recommended.</param>
     /// <returns>The validated warnings and any usable release candidates.</returns>
     /// <exception cref="JsonException">The warning snapshot is incomplete, invalid or unsupported.</exception>
-    public static UpdateManifest ParseAdvisoryFeed(string json, Action<JsonException> reportInvalidReleases) =>
-        ValidateFeed(JsonSerializer.Deserialize<AdvisoryFeed>(json, Options), reportInvalidReleases);
-
-    private static UpdateManifest ValidateFeed(AdvisoryFeed? feed, Action<JsonException>? reportInvalidReleases)
+    public static UpdateManifest ParseAdvisoryFeed(string json, Action<JsonException> reportInvalidReleases)
     {
-        if (feed is null || !IsText(feed.Revision, 128))
+        using var document = JsonDocument.Parse(json);
+        return ParseAdvisoryFeed(document.RootElement, reportInvalidReleases);
+    }
+
+    private static UpdateManifest ParseAdvisoryFeed(JsonElement root, Action<JsonException>? reportInvalidReleases)
+    {
+        var feed = root.Deserialize<AdvisoryFeed>(Options)
+            ?? throw new JsonException("Missing advisory feed.");
+        if (!IsValidRevision(feed.Revision))
+        {
             throw new JsonException("Invalid advisory revision.");
+        }
 
         ValidateAdvisories(feed.SchemaVersion, feed.Advisories);
         ReleaseTarget[] releases;
         try
         {
             if (feed.AvailableReleases.ValueKind == JsonValueKind.Undefined)
+            {
                 throw new JsonException("Missing available releases.");
+            }
 
-            releases = feed.AvailableReleases.Deserialize<ReleaseTarget[]>(Options)
-                ?? throw new JsonException("Invalid release list.");
-            ValidateReleases(releases);
+            releases = ParseReleases(feed.AvailableReleases);
         }
         // Never treat a partial response as confirmation that all warnings were withdrawn.
         catch (JsonException ex) when (feed.Advisories.Length > 0 && reportInvalidReleases is not null)
@@ -135,25 +169,178 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         return new UpdateManifest(feed.SchemaVersion, releases, feed.Advisories);
     }
 
-    private static void ValidateReleases(ReleaseTarget[] releases)
+    private static UpdateManifest ParseUpdateFeed(JsonElement root)
     {
-        if (!releases.All(IsValidRelease))
-            throw new JsonException("Invalid release list.");
+        var feed = root.Deserialize<ReleaseFeed>(Options)
+            ?? throw new JsonException("Missing update feed.");
+        if (!IsValidRevision(feed.Revision))
+        {
+            throw new JsonException("Invalid update revision.");
+        }
+
+        var releases = ParseReleases(feed.Releases);
+        ValidateSchemaVersion(feed.SchemaVersion);
+        return new UpdateManifest(feed.SchemaVersion, releases, []);
     }
+
+    private static UpdateManifest ParseLegacyCombinedFeed(JsonElement root)
+    {
+        var feed = root.Deserialize<LegacyCombinedFeed>(Options)
+            ?? throw new JsonException("Missing cached manifest.");
+        ValidateAdvisories(feed.SchemaVersion, feed.Advisories);
+        var releases = ParseLegacyReleases(feed.Releases);
+        return new UpdateManifest(feed.SchemaVersion, releases, feed.Advisories);
+    }
+
+    private static ReleaseTarget[] ParseReleases(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            throw new JsonException(InvalidReleaseMessage);
+        }
+
+        if (element.GetArrayLength() == 0)
+        {
+            return [];
+        }
+
+        var first = element[0];
+        if (first.ValueKind == JsonValueKind.Object && first.TryGetProperty("targets", out _))
+        {
+            var grouped = element.Deserialize<VersionedRelease[]>(ReleaseOptions)
+                ?? throw new JsonException(InvalidReleaseMessage);
+            return FlattenAndValidateReleases(grouped);
+        }
+
+        return ParseLegacyReleases(element.Deserialize<LegacyReleaseTarget[]>(Options)
+            ?? throw new JsonException(InvalidReleaseMessage));
+    }
+
+    private static ReleaseTarget[] FlattenAndValidateReleases(VersionedRelease[] releases)
+    {
+        var seenVersions = new HashSet<string>(StringComparer.Ordinal);
+        var flattened = new List<ReleaseTarget>();
+        foreach (var release in releases)
+        {
+            if (release is null || !TryParseSemanticVersion(release.Version, out var version))
+            {
+                throw new JsonException(InvalidReleaseMessage);
+            }
+
+            if (release.Channel is not ("stable" or "preview"))
+            {
+                throw new JsonException(InvalidReleaseMessage);
+            }
+
+            if (version.IsPrerelease && release.Channel != "preview")
+            {
+                throw new JsonException(InvalidReleaseMessage);
+            }
+
+            if (!seenVersions.Add(SemVerComparer.GetPrecedenceKey(version))
+                || release.Targets is null || release.Targets.Length == 0)
+            {
+                throw new JsonException(InvalidReleaseMessage);
+            }
+
+            var seenTargets = new HashSet<(string Platform, string Architecture, string Framework, string Distribution)>();
+            foreach (var target in release.Targets)
+            {
+                if (!IsValidReleaseTarget(target))
+                {
+                    throw new JsonException(InvalidReleaseMessage);
+                }
+
+                if (!seenTargets.Add((target.Platform, target.Architecture, target.Framework, target.Distribution)))
+                {
+                    throw new JsonException(InvalidReleaseMessage);
+                }
+
+                if (target.Installations.Length == 0)
+                {
+                    flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution)
+                    {
+                        Channel = release.Channel,
+                        PublishedAt = target.PublishedAt,
+                        IsAvailable = false
+                    });
+                    continue;
+                }
+
+                var seenInstallations = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var installation in target.Installations)
+                {
+                    if (!IsIdentifier(installation) || !seenInstallations.Add(installation))
+                    {
+                        throw new JsonException(InvalidReleaseMessage);
+                    }
+
+                    flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution, installation)
+                    {
+                        Channel = release.Channel,
+                        PublishedAt = target.PublishedAt
+                    });
+                }
+            }
+        }
+
+        return flattened.ToArray();
+    }
+
+    private static ReleaseTarget[] ParseLegacyReleases(LegacyReleaseTarget[] releases)
+    {
+        if (!releases.All(IsValidLegacyRelease))
+        {
+            throw new JsonException(InvalidReleaseMessage);
+        }
+
+        return releases.Select(release =>
+        {
+            var target = new ReleaseTarget(
+                release.Version, release.Platform, release.Architecture, release.Framework, release.Distribution, release.Installation);
+            return release.Channel is null ? target : target with { Channel = release.Channel };
+        }).ToArray();
+    }
+
+    private static bool IsValidLegacyRelease(LegacyReleaseTarget? release) =>
+        release is not null
+        && IsValidSemanticVersion(release.Version)
+        && IsIdentifier(release.Platform)
+        && IsIdentifier(release.Architecture)
+        && IsIdentifier(release.Framework)
+        && IsIdentifier(release.Distribution)
+        && (release.Channel is null or "stable" or "preview")
+        && (release.Installation is null || IsIdentifier(release.Installation));
+
+    private static bool IsValidReleaseTarget(ReleaseTargetFeed? target) =>
+        target is not null
+        && IsIdentifier(target.Platform)
+        && IsIdentifier(target.Architecture)
+        && IsIdentifier(target.Framework)
+        && IsIdentifier(target.Distribution)
+        && target.Installations is not null
+        && (target.PublishedAt is null || target.PublishedAt.Value.Offset == TimeSpan.Zero);
 
     private static void ValidateAdvisories(int schemaVersion, CriticalAdvisory[] advisories)
     {
-        if (schemaVersion != 1)
-            throw new JsonException("Unsupported manifest.");
+        ValidateSchemaVersion(schemaVersion);
+        if (advisories is null)
+        {
+            throw new JsonException(InvalidAdvisoryMessage);
+        }
 
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var advisory in advisories)
         {
             if (advisory is null || !IsText(advisory.Id, 80))
+            {
                 throw new JsonException(InvalidAdvisoryMessage);
+            }
 
             if (!seenIds.Add(advisory.Id))
+            {
                 throw new JsonException(InvalidAdvisoryMessage);
+            }
 
             ValidateTargets(advisory.AffectedTargets);
             ValidateText(advisory);
@@ -164,20 +351,39 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     private sealed record AdvisoryFeed(
         int SchemaVersion, string Revision, CriticalAdvisory[] Advisories, JsonElement AvailableReleases = default);
 
+    private sealed record ReleaseFeed(int SchemaVersion, string Revision, JsonElement Releases);
+
+    private sealed record LegacyCombinedFeed(int SchemaVersion, LegacyReleaseTarget[] Releases, CriticalAdvisory[] Advisories);
+
+    private sealed record VersionedRelease(string Version, string Channel, ReleaseTargetFeed[] Targets);
+
+    private sealed record ReleaseTargetFeed(
+        string Platform, string Architecture, string Framework, string Distribution, string[] Installations,
+        DateTimeOffset? PublishedAt = null);
+
+    private sealed record LegacyReleaseTarget(
+        NuGetVersion Version, string Platform, string Architecture, string Framework, string Distribution,
+        string? Installation = null)
+    {
+        public string? Channel { get; init; }
+    }
+
     /// <summary>
     /// Finds the newest eligible release not affected by any active advisory.
     /// </summary>
     /// <param name="installed">Current build including its installation method, if known.</param>
     /// <returns>The recommended version, or <see langword="null"/> if none qualifies.</returns>
-    public Version? Recommend(ReleaseTarget installed)
+    public NuGetVersion? Recommend(ReleaseTarget installed)
     {
-        Version? newest = null;
+        NuGetVersion? newest = null;
         foreach (var release in Releases)
         {
-            if (!release.CanUpdate(installed) || (newest is not null && release.Version <= newest))
+            if (!release.CanUpdate(installed)
+                || (newest is not null && SemVerComparer.Compare(release.Version, newest) <= 0))
+            {
                 continue;
+            }
 
-            // Shared installer/ZIP entries must be checked as the package the user would update.
             // An unknown package cannot justify a warning, but it cannot rule out a risk either.
             var candidate = installed with { Version = release.Version };
             if (!Advisories.Any(item => item.Matches(candidate, includeUncertainInstallation: true)))
@@ -189,27 +395,22 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         return newest;
     }
 
-    private static bool IsValidRelease(ReleaseTarget? release)
+    private static void ValidateSchemaVersion(int schemaVersion)
     {
-        if (release is null || !IsReleaseVersion(release.Version))
-            return false;
-
-        if (!IsIdentifier(release.Platform) || !IsIdentifier(release.Architecture))
-            return false;
-
-        if (!IsIdentifier(release.Framework) || !IsIdentifier(release.Distribution))
-            return false;
-
-        if (release.Channel is not (null or "stable" or "preview"))
-            return false;
-
-        return release.Installation is null || IsIdentifier(release.Installation);
+        if (schemaVersion != 1)
+        {
+            throw new JsonException("Unsupported manifest.");
+        }
     }
+
+    private static bool IsValidRevision(string revision) => IsText(revision, 128);
 
     private static void DisallowNullSelectors(JsonTypeInfo type)
     {
         if (type.Type != typeof(AdvisoryTarget))
+        {
             return;
+        }
 
         // Missing fields are wildcards. A supplied field must have a value.
         foreach (var selector in type.Properties)
@@ -221,16 +422,22 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     private static void ValidateTargets(AdvisoryTarget[]? targets)
     {
         if (targets is null)
+        {
             return;
+        }
 
         if (targets.Length == 0 || !targets.All(IsValidTarget))
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
     }
 
     private static bool IsValidTarget(AdvisoryTarget? target)
     {
         if (target is null)
+        {
             return false;
+        }
 
         string?[] fields = [target.Platform, target.Architecture, target.Framework, target.Distribution, target.Installation];
         return fields.Any(field => field is not null) && fields.All(field => field is null || IsIdentifier(field));
@@ -239,10 +446,14 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     private static void ValidateText(CriticalAdvisory advisory)
     {
         if (!IsText(advisory.Title, 160) || !IsText(advisory.Message, 2000))
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
 
         if (advisory.Precautions is { } precautions && !IsText(precautions, 2000))
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
     }
 
     private static void ValidateVersionRange(CriticalAdvisory advisory)
@@ -251,37 +462,68 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         var end = advisory.AffectedBefore;
         var fix = advisory.FixedVersion;
 
-        if (!IsReleaseVersion(start))
+        if (!IsValidSemanticVersion(start))
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
 
         if (end is not null && !IsLaterRelease(end, start))
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
 
         if (fix is null)
+        {
             return;
+        }
 
         if (!IsLaterRelease(fix, start))
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
 
-        if (end is not null && fix < end)
+        if (end is not null && SemVerComparer.Compare(fix, end) < 0)
+        {
             throw new JsonException(InvalidAdvisoryMessage);
+        }
     }
 
-    private static bool IsLaterRelease(Version version, Version start) =>
-        IsReleaseVersion(version) && version > start;
+    private static bool IsLaterRelease(NuGetVersion version, NuGetVersion start) =>
+        IsValidSemanticVersion(version) && SemVerComparer.Compare(version, start) > 0;
 
-    // System.Version uses -1 for omitted components. The manifest requires exactly three.
-    private static bool IsReleaseVersion(Version? version) =>
-        version is
+    private static bool IsValidSemanticVersion(NuGetVersion version) =>
+        TryParseSemanticVersion(version.ToFullString(), out _);
+
+    private static bool TryParseSemanticVersion(string value, [NotNullWhen(true)] out NuGetVersion? version)
+    {
+        if (!SemanticVersionPattern.IsMatch(value) || !NuGetVersion.TryParse(value, out version))
         {
-            Major: <= MaxVersionComponent,
-            Minor: <= MaxVersionComponent,
-            Build: >= 0 and <= MaxVersionComponent,
-            Revision: -1
-        };
+            version = null;
+            return false;
+        }
+
+        return true;
+    }
 
     private static bool IsIdentifier(string value) =>
         value.Length is > 0 and <= 32 && value.All(char.IsAsciiLetterOrDigit);
 
     private static bool IsText(string value, int limit) => !string.IsNullOrWhiteSpace(value) && value.Length <= limit;
+
+    private sealed class SemanticVersionJsonConverter : JsonConverter<NuGetVersion>
+    {
+        public override NuGetVersion Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.String
+                || !TryParseSemanticVersion(reader.GetString()!, out var version))
+            {
+                throw new JsonException("Invalid semantic version.");
+            }
+
+            return version;
+        }
+
+        public override void Write(Utf8JsonWriter writer, NuGetVersion value, JsonSerializerOptions options) =>
+            writer.WriteStringValue(value.ToFullString());
+    }
 }

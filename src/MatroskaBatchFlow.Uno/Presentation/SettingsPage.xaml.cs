@@ -51,7 +51,7 @@ public sealed partial class SettingsPage : Page
 
     [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Binding requires instance member.")]
     [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "Suppression is necessary.")]
-    public string AppVersion => UiText.Format("SettingsAppVersion", AppEnvironmentHelper.GetApplicationVersion().ToString(3));
+    public string AppVersion => UiText.Format("SettingsAppVersion", AppEnvironmentHelper.GetSemanticApplicationVersion().ToFullString());
 
     [SuppressMessage("Performance", "CA1822:Mark members as static", Justification = "Binding requires instance member.")]
     [SuppressMessage("CodeQuality", "IDE0079:Remove unnecessary suppression", Justification = "Suppression is necessary.")]

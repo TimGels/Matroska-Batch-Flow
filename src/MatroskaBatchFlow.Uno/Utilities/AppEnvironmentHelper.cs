@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using NuGet.Versioning;
 
 namespace MatroskaBatchFlow.Uno.Utilities;
 
@@ -34,7 +35,7 @@ public static partial class AppEnvironmentHelper
     {
         var version = GetApplicationVersion();
         var release = new ReleaseTarget(
-            new Version(version.Major, version.Minor, version.Build),
+            GetSemanticApplicationVersion(version),
             OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" :
                 OperatingSystem.IsMacOS() ? "macos" : "unknown",
             RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant(),
@@ -101,6 +102,21 @@ public static partial class AppEnvironmentHelper
         }
 
         return Assembly.GetExecutingAssembly().GetName().Version ?? new Version(0, 0, 0);
+    }
+
+    internal static NuGetVersion GetSemanticApplicationVersion(Version? fallback = null)
+    {
+        var informationalVersion = Assembly.GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (informationalVersion is not null
+            && NuGetVersion.TryParse(informationalVersion, out var version)
+            && version.Version.Revision == -1)
+        {
+            return version;
+        }
+
+        var applicationVersion = fallback ?? GetApplicationVersion();
+        return new NuGetVersion(applicationVersion.Major, applicationVersion.Minor, Math.Max(applicationVersion.Build, 0));
     }
 
     private static bool DetectIsPackagedApp()

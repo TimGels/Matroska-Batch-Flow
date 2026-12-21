@@ -1,26 +1,38 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
+using NuGet.Versioning;
 
 namespace MatroskaBatchFlow.Core.Models;
 
 /// <summary>
-/// Identifies an installed build or a published release. A shared release can cover several installation methods.
+/// Identifies an installed build or one available or historical release target.
 /// </summary>
-/// <param name="Version">Three-part release version.</param>
+/// <param name="Version">Semantic version.</param>
 /// <param name="Platform">Operating system, for example windows or linux.</param>
 /// <param name="Architecture">Architecture of the application binary, not the host.</param>
 /// <param name="Framework">Application framework, for example winappsdk or skia.</param>
 /// <param name="Distribution">Distribution method, independent of the download host.</param>
-/// <param name="Installation">Package type, or null for an unlabelled installation or a shared release.</param>
+/// <param name="Installation">Package type, or null for an unlabelled installation or a legacy shared release.</param>
 public sealed record ReleaseTarget(
-    Version Version, string Platform, string Architecture, string Framework, string Distribution,
+    NuGetVersion Version, string Platform, string Architecture, string Framework, string Distribution,
     string? Installation = null)
 {
     /// <summary>
-    /// Gets the published channel, if supplied for a direct download.
+    /// Gets the published channel, if this target represents a release.
     /// </summary>
     [DisallowNull]
     public string? Channel { get; init; }
+
+    /// <summary>
+    /// Gets when this target was published, if supplied.
+    /// </summary>
+    public DateTimeOffset? PublishedAt { get; init; }
+
+    /// <summary>
+    /// Gets whether this release target is still available for installation.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsAvailable { get; init; } = true;
 
     /// <summary>
     /// Gets whether the Microsoft Store manages this release.
@@ -29,7 +41,8 @@ public sealed record ReleaseTarget(
     public bool IsStore => Distribution == "microsoftStore";
 
     internal bool CanUpdate(ReleaseTarget installed) =>
-        Version > installed.Version
+        IsAvailable
+        && SemVerComparer.Compare(Version, installed.Version) > 0
         && Platform == installed.Platform
         && Architecture == installed.Architecture
         && Framework == installed.Framework
@@ -38,11 +51,28 @@ public sealed record ReleaseTarget(
 
     private bool SupportsInstallation(ReleaseTarget installed)
     {
-        if (Installation is not null)
-            return Installation == installed.Installation;
+        if (Installation is null)
+        {
+            return installed is not { Distribution: "direct", Installation: "msix" };
+        }
 
-        // The shared direct download offers the installer and ZIP, not a sideloaded MSIX.
-        return installed is not { Distribution: "direct", Installation: "msix" };
+        if (installed.Installation is not null)
+        {
+            return Installation == installed.Installation;
+        }
+
+        return installed.Distribution switch
+        {
+            "microsoftStore" => Installation == "msix",
+            "direct" => installed.Platform switch
+            {
+                "windows" => Installation is "installer" or "standalone",
+                "linux" => Installation is "appImage" or "deb",
+                "macos" => Installation == "dmg",
+                _ => false
+            },
+            _ => false
+        };
     }
 }
 
