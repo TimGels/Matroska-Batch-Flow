@@ -16,6 +16,9 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// </remarks>
 public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, IDisposable
 {
+    // Installed copies keep this limit forever, so it leaves ample room for the feed to grow.
+    private const int MaxFeedBytes = 4 * 1024 * 1024;
+
     private readonly IWritableSettings<UserSettings> _settings;
     private readonly ISnapshotStore<UpdateCache> _cache;
     private readonly ReleaseTarget _installed;
@@ -56,8 +59,8 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
 
         _client = new HttpClient(handler)
         {
-            Timeout = TimeSpan.FromSeconds(5),
-            MaxResponseContentBufferSize = 256 * 1024
+            Timeout = TimeSpan.FromSeconds(30),
+            MaxResponseContentBufferSize = MaxFeedBytes
         };
         Enabled = settings.Value.UI.CheckForCriticalAdvisories;
     }
