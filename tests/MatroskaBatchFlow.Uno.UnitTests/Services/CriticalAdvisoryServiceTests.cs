@@ -8,6 +8,7 @@ using MatroskaBatchFlow.Uno.Models;
 using MatroskaBatchFlow.Uno.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using NuGet.Versioning;
 
 namespace MatroskaBatchFlow.Uno.UnitTests.Services;
 
@@ -36,7 +37,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     private const string EmptyFeed = """{"schemaVersion":1,"revision":"8cf19be","advisories":[],"availableReleases":[]}""";
     private readonly string _directory = Directory.CreateTempSubdirectory("mbf-advisories-").FullName;
     private readonly Clock _clock = new();
-    private static readonly ReleaseTarget Installer = new(new Version(1, 2, 1), "windows", "x64", "winappsdk", "direct", "installer");
+    private static readonly ReleaseTarget Installer = new(NuGetVersion.Parse("1.2.1"), "windows", "x64", "winappsdk", "direct", "installer");
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
@@ -111,7 +112,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     public async Task CheckAsync_ReevaluatesCachedRangesAndAllCandidatesForEachInstallation()
     {
         var initial = new Transport();
-        using var first = Create(Installer with { Version = new Version(1, 2, 0) }, initial);
+        using var first = Create(Installer with { Version = NuGetVersion.Parse("1.2.0") }, initial);
         await first.CheckAsync();
         Assert.Equal(1, initial.Requests);
         Assert.Equal("https://matroskabatchflow.com/advisories/v1.json", initial.RequestUri?.AbsoluteUri);
@@ -121,15 +122,15 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Equal("https://matroskabatchflow.com/releases/1.2.3", warning.UpdateUri?.AbsoluteUri);
 
         var transport = new Transport();
-        using var second = Create(Installer with { Version = new Version(1, 2, 2) }, transport);
+        using var second = Create(Installer with { Version = NuGetVersion.Parse("1.2.2") }, transport);
         await second.CheckAsync();
         var next = Assert.Single(second.Warnings);
         Assert.Equal("B", next.Advisory.Id);
         Assert.Null(next.DetailsUri);
-        Assert.Equal(new Version(1, 2, 3), next.RecommendedVersion);
+        Assert.Equal(NuGetVersion.Parse("1.2.3"), next.RecommendedVersion);
         Assert.Equal(0, transport.Requests);
 
-        using var fixedBuild = Create(Installer with { Version = new Version(1, 2, 3) });
+        using var fixedBuild = Create(Installer with { Version = NuGetVersion.Parse("1.2.3") });
         await fixedBuild.CheckAsync();
         Assert.Empty(fixedBuild.Warnings);
     }
@@ -194,7 +195,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         using var installed = Create(Installer, transport);
         await installed.CheckAsync();
         Assert.Equal(["general", "setup"], installed.Warnings.Select(w => w.Advisory.Id));
-        Assert.All(installed.Warnings, warning => Assert.Equal(new Version(1, 2, 3), warning.RecommendedVersion));
+        Assert.All(installed.Warnings, warning => Assert.Equal(NuGetVersion.Parse("1.2.3"), warning.RecommendedVersion));
 
         foreach (var method in new string?[] { "standalone", null })
         {
@@ -230,8 +231,8 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         var warning = Assert.Single(service.Warnings);
         Assert.Equal("Avoid A", warning.Advisory.Message);
         Assert.Equal("A", warning.Advisory.Id);
-        Assert.Equal(new Version(1, 2, 0), warning.Advisory.AffectedFrom);
-        Assert.Equal(new Version(1, 2, 2), warning.Advisory.FixedVersion);
+        Assert.Equal(NuGetVersion.Parse("1.2.0"), warning.Advisory.AffectedFrom);
+        Assert.Equal(NuGetVersion.Parse("1.2.2"), warning.Advisory.FixedVersion);
         Assert.Null(warning.UpdateUri);
         Assert.Null(warning.DetailsUri);
 

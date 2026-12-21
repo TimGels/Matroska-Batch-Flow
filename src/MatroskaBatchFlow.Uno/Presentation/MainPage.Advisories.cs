@@ -103,7 +103,7 @@ public sealed partial class MainPage
         var fix = advisory.FixedVersion is null
             ? Get("AdvisoryNoFix")
             : Format("AdvisoryFirstFix", advisory.FixedVersion);
-        var installed = Format("AdvisoryInstalledVersion", AppEnvironmentHelper.GetApplicationVersion().ToString(3));
+        var installed = Format("AdvisoryInstalledVersion", AppEnvironmentHelper.GetSemanticApplicationVersion().ToFullString());
         return string.Join("\n", Format("AdvisoryIdentifier", advisory.Id), installed, range, fix);
     }
 

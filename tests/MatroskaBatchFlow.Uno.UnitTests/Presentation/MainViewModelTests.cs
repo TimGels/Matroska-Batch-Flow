@@ -15,6 +15,7 @@ using MatroskaBatchFlow.Uno.Presentation;
 using MatroskaBatchFlow.Uno.Services;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using NuGet.Versioning;
 
 namespace MatroskaBatchFlow.Uno.UnitTests.Presentation;
 
@@ -424,7 +425,7 @@ public class MainViewModelTests
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
             Assert.False(pending.Task.IsCompleted);
-            var risk = new CriticalAdvisory("A", new Version(1, 2, 0), "Risk A", "Avoid A");
+            var risk = new CriticalAdvisory("A", NuGetVersion.Parse("1.2.0"), "Risk A", "Avoid A");
             _advisories.Warnings.Returns(new[] { new AdvisoryWarning(risk, null, null, null) });
             _advisories.WarningsChanged += Raise.Event<EventHandler>(this, EventArgs.Empty);
             pending.SetResult();
@@ -452,7 +453,7 @@ public class MainViewModelTests
         SetupProcessableBatch();
         var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _advisories.PendingCheck.Returns(pending.Task);
-        var risk = new CriticalAdvisory("A", new Version(1, 2, 0), "Risk A", "Avoid A");
+        var risk = new CriticalAdvisory("A", NuGetVersion.Parse("1.2.0"), "Risk A", "Avoid A");
         var cached = new AdvisoryWarning(risk, null, null, null);
         _advisories.Warnings.Returns(new[] { cached });
         var viewModel = CreateViewModel();
