@@ -294,11 +294,16 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData("""
+        ,"releases":[{"version":"1.2.2","channel":"stable","targets":[
+          {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":["installer"]}
+        ]}]
+        """)]
+    [InlineData("""
         ,"availableReleases":[{"version":"1.2.2","channel":"stable","targets":[
           {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":[null]}
         ]}]
         """)]
-    public async Task CheckAsync_MissingOrNullInstallationCandidates_PreserveWarningsAfterOfflineRestart(string candidates)
+    public async Task CheckAsync_MissingOrInvalidCandidates_PreserveWarningsAfterOfflineRestart(string candidates)
     {
         var transport = new Transport
         {
@@ -480,8 +485,10 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Equal("A", Assert.Single(service.Warnings).Advisory.Id);
     }
 
-    [Fact]
-    public async Task CheckAsync_InvalidManifestSavedDuringAFailedCheck_KeepsKnownRiskAcrossChecks()
+    [Theory]
+    [InlineData("""{"schemaVersion":2,"revision":"123","advisories":[],"availableReleases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","releases":[]}""")]
+    public async Task CheckAsync_InvalidManifestSavedDuringAFailedCheck_KeepsKnownRiskAcrossChecks(string invalid)
     {
         using var initial = Create(Installer);
         await initial.CheckAsync();
@@ -490,8 +497,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         using var offline = Create(Installer, transport);
         var pending = offline.CheckAsync();
         await transport.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
-        await Settings<UpdateCache>().UpdateAsync(cache =>
-            cache.ManifestJson = """{"schemaVersion":2,"revision":"123","advisories":[],"availableReleases":[]}""");
+        await Settings<UpdateCache>().UpdateAsync(cache => cache.ManifestJson = invalid);
         transport.Resume.SetResult();
         await pending;
 

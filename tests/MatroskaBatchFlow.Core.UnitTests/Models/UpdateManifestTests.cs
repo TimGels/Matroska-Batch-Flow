@@ -151,6 +151,29 @@ public sealed class UpdateManifestTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ParseAdvisoryFeed_FlatReleaseWithNullChannelIsInvalid(bool withdrawal)
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["availableReleases"] = JsonNode.Parse("""
+            [{"version":"1.1.0","channel":null,"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"}]
+            """);
+        var errors = new List<JsonException>();
+        if (withdrawal)
+        {
+            feed["advisories"]!.AsArray().Clear();
+            Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
+            return;
+        }
+
+        var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
+        Assert.Single(errors);
+        Assert.Single(manifest.Advisories);
+        Assert.Empty(manifest.Releases);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("nightly-build")]
     [InlineData(null)]
