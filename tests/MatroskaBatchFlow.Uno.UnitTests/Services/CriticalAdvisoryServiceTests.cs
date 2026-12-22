@@ -19,10 +19,16 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
           "schemaVersion": 1,
           "revision": "a7f3c92",
           "availableReleases": [
-            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3","channel":"preview"},
-            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.2"},
-            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.4"},
-            {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"microsoftStore","installation":"msix","version":"1.2.2"}
+            {"version":"1.2.3","channel":"preview","targets":[
+              {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":["installer","standalone"]}
+            ]},
+            {"version":"1.2.2","channel":"stable","targets":[
+              {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":["installer","standalone"]},
+              {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"microsoftStore","installations":["msix"]}
+            ]},
+            {"version":"1.2.4","channel":"stable","targets":[
+              {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":["installer","standalone"]}
+            ]}
           ],
           "advisories": [
             {"id":"A", "affectedFrom":"1.2.0", "fixedVersion":"1.2.2", "title":"Risk A", "message":"Avoid A",
@@ -160,11 +166,9 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         var releases = feed["availableReleases"]!.AsArray();
         for (var patch = 0; patch < 10000; patch++)
         {
-            releases.Add(new JsonObject
-            {
-                ["platform"] = "windows", ["architecture"] = "x64", ["framework"] = "winappsdk",
-                ["distribution"] = "direct", ["version"] = $"0.0.{patch}"
-            });
+            var release = releases[0]!.DeepClone();
+            release["version"] = $"0.0.{patch}";
+            releases.Add(release);
         }
 
         var body = feed.ToJsonString();
@@ -173,7 +177,9 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
 
         await service.CheckAsync();
 
-        Assert.Equal(["A"], service.Warnings.Select(w => w.Advisory.Id));
+        var warning = Assert.Single(service.Warnings);
+        Assert.Equal("A", warning.Advisory.Id);
+        Assert.Equal(NuGetVersion.Parse("1.2.3"), warning.RecommendedVersion);
     }
 
     [Fact]
@@ -187,7 +193,10 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
         Assert.Null(Assert.Single(service.Warnings).UpdateUri);
 
         _clock.Now += TimeSpan.FromDays(1);
-        transport.Body = FeedWith("availableReleases", "distribution", "microsoftStore", release => release["version"] = "1.2.3");
+        transport.Body = FeedWith("availableReleases", "version", "1.2.3", release =>
+            release["targets"]!.AsArray().Add(JsonNode.Parse("""
+                {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"microsoftStore","installations":["msix"]}
+                """)));
         await service.CheckAsync();
         var warning = Assert.Single(service.Warnings);
         Assert.Equal("https://apps.microsoft.com/detail/9N7D1LQR2WP2", warning.UpdateUri?.AbsoluteUri);
@@ -203,7 +212,9 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
                 {
                   "schemaVersion":1, "revision":"a7f3c92",
                   "availableReleases": [
-                    {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"1.2.3"}
+                    {"version":"1.2.3","channel":"stable","targets":[
+                      {"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":["installer","standalone"]}
+                    ]}
                   ],
                   "advisories": [
                     {"id":"general","affectedFrom":"1.2.0","fixedVersion":"1.2.3","title":"Risk","message":"All builds"},
@@ -240,7 +251,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[]}""")]
     [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[null],"availableReleases":[]}""")]
     [InlineData("""{"schemaVersion":1,"revision":"123","advisories":null,"availableReleases":[]}""")]
-    [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[],"availableReleases":[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","version":"v1.2.3"}]}""")]
+    [InlineData("""{"schemaVersion":1,"revision":"123","advisories":[],"availableReleases":[{"version":"1.2.3","channel":"stable","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installation":"installer"}]}""")]
     [InlineData("""{"schemaVersion":2,"revision":"123","advisories":[],"availableReleases":[]}""")]
     [InlineData(null)]
     public async Task CheckAsync_RetainsWarningsAcrossFailuresUntilAValidWithdrawal(string? invalid)
@@ -331,18 +342,18 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task CheckAsync_OfflineWithCombinedCache_RetainsWarningsUntilDedicatedFeedWithdrawsThem()
+    public async Task CheckAsync_Offline_RetainsCachedWarningsUntilAValidWithdrawal()
     {
         await Settings<UpdateCache>().UpdateAsync(cache => cache.ManifestJson = """
-            {"schemaVersion":1,"releases":[],"advisories":[
-              {"id":"old","title":"Risk","message":"Avoid editing","affectedFrom":"1.2.0"}
+            {"schemaVersion":1,"revision":"123","availableReleases":[],"advisories":[
+              {"id":"A","title":"Risk","message":"Avoid editing","affectedFrom":"1.2.0"}
             ]}
             """);
         var logger = new InformationLogger();
         var transport = new Transport { Body = null };
         using var service = Create(Installer, transport, logger: logger);
         await service.CheckAsync();
-        Assert.Equal("old", Assert.Single(service.Warnings).Advisory.Id);
+        Assert.Equal("A", Assert.Single(service.Warnings).Advisory.Id);
 
         await service.CheckAsync();
         Assert.Equal(1, transport.Requests);
@@ -488,6 +499,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Theory]
     [InlineData("""{"schemaVersion":2,"revision":"123","advisories":[],"availableReleases":[]}""")]
     [InlineData("""{"schemaVersion":1,"revision":"123","releases":[]}""")]
+    [InlineData("""{"schemaVersion":1,"releases":[],"advisories":[]}""")]
     public async Task CheckAsync_InvalidManifestSavedDuringAFailedCheck_KeepsKnownRiskAcrossChecks(string invalid)
     {
         using var initial = Create(Installer);

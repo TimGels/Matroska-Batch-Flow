@@ -12,7 +12,7 @@ namespace MatroskaBatchFlow.Core.Models;
 /// <param name="Architecture">Architecture of the application binary, not the host.</param>
 /// <param name="Framework">Application framework, for example winappsdk or skia.</param>
 /// <param name="Distribution">Distribution method, independent of the download host.</param>
-/// <param name="Installation">Package type, or null for an unlabelled installation or a legacy shared release.</param>
+/// <param name="Installation">Package type, or null for an unlabelled installation or a history-only target.</param>
 public sealed record ReleaseTarget(
     NuGetVersion Version, string Platform, string Architecture, string Framework, string Distribution,
     string? Installation = null)
@@ -53,7 +53,7 @@ public sealed record ReleaseTarget(
     {
         if (Installation is null)
         {
-            return installed is not { Distribution: "direct", Installation: "msix" };
+            return false;
         }
 
         if (installed.Installation is not null)

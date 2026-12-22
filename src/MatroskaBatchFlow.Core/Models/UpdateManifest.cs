@@ -103,7 +103,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     };
 
     /// <summary>
-    /// Reads a feed or a saved snapshot, including combined manifests cached before the feeds were separated.
+    /// Reads a dedicated advisory or update feed.
     /// </summary>
     /// <param name="json">The feed or saved snapshot.</param>
     /// <returns>The validated manifest.</returns>
@@ -120,7 +120,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             return ParseUpdateFeed(root);
         }
 
-        return ParseCached(root, null);
+        return ParseAdvisoryFeed(root, null);
     }
 
     /// <summary>
@@ -133,25 +133,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     public static UpdateManifest ParseCached(string json, Action<JsonException>? reportInvalidReleases)
     {
         using var document = JsonDocument.Parse(json);
-        return ParseCached(document.RootElement, reportInvalidReleases);
-    }
-
-    private static UpdateManifest ParseCached(JsonElement root, Action<JsonException>? reportInvalidReleases)
-    {
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("advisories", out _))
-        {
-            throw new JsonException("Invalid manifest.");
-        }
-
-        // Combined snapshots had no revision. A current snapshot may also contain a future releases field.
-        if (!root.TryGetProperty("revision", out _)
-            && !root.TryGetProperty("availableReleases", out _)
-            && root.TryGetProperty("releases", out _))
-        {
-            return ParseLegacyCombinedFeed(root);
-        }
-
-        return ParseAdvisoryFeed(root, reportInvalidReleases);
+        return ParseAdvisoryFeed(document.RootElement, reportInvalidReleases);
     }
 
     /// <summary>
@@ -211,15 +193,6 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         return new UpdateManifest(feed.SchemaVersion, releases, []);
     }
 
-    private static UpdateManifest ParseLegacyCombinedFeed(JsonElement root)
-    {
-        var feed = root.Deserialize<LegacyCombinedFeed>(Options)
-            ?? throw new JsonException("Missing cached manifest.");
-        ValidateAdvisories(feed.SchemaVersion, feed.Advisories);
-        var releases = ParseLegacyReleases(feed.Releases);
-        return new UpdateManifest(feed.SchemaVersion, releases, feed.Advisories);
-    }
-
     private static ReleaseTarget[] ParseReleases(JsonElement element)
     {
         if (element.ValueKind != JsonValueKind.Array)
@@ -227,21 +200,9 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             throw new JsonException(InvalidReleaseMessage);
         }
 
-        if (element.GetArrayLength() == 0)
-        {
-            return [];
-        }
-
-        var first = element[0];
-        if (first.ValueKind == JsonValueKind.Object && first.TryGetProperty("targets", out _))
-        {
-            var grouped = element.Deserialize<VersionedRelease[]>(Options)
-                ?? throw new JsonException(InvalidReleaseMessage);
-            return FlattenAndValidateReleases(grouped);
-        }
-
-        return ParseLegacyReleases(element.Deserialize<LegacyReleaseTarget[]>(Options)
-            ?? throw new JsonException(InvalidReleaseMessage));
+        var releases = element.Deserialize<VersionedRelease[]>(Options)
+            ?? throw new JsonException(InvalidReleaseMessage);
+        return FlattenAndValidateReleases(releases);
     }
 
     private static ReleaseTarget[] FlattenAndValidateReleases(VersionedRelease[] releases)
@@ -326,34 +287,6 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         return flattened.ToArray();
     }
 
-    private static ReleaseTarget[] ParseLegacyReleases(LegacyReleaseTarget[] releases)
-    {
-        if (!releases.All(IsValidLegacyRelease))
-        {
-            throw new JsonException(InvalidReleaseMessage);
-        }
-
-        return releases
-            .Where(release => release.Channel is null or "stable" or "preview")
-            .Select(release =>
-            {
-                var target = new ReleaseTarget(
-                    release.Version, release.Platform, release.Architecture, release.Framework, release.Distribution, release.Installation);
-                return release.Channel is null ? target : target with { Channel = release.Channel };
-            }).ToArray();
-    }
-
-    private static bool IsValidLegacyRelease(LegacyReleaseTarget? release) =>
-        release is not null
-        && IsValidSemanticVersion(release.Version)
-        && IsIdentifier(release.Platform)
-        && IsIdentifier(release.Architecture)
-        && IsIdentifier(release.Framework)
-        && IsIdentifier(release.Distribution)
-        && (release.Channel is null || IsIdentifier(release.Channel))
-        && (release.Channel != "stable" || !release.Version.IsPrerelease)
-        && (release.Installation is null || IsIdentifier(release.Installation));
-
     private static bool IsValidReleaseTarget(ReleaseTargetFeed? target) =>
         target is not null
         && IsIdentifier(target.Platform)
@@ -396,21 +329,11 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
 
     private sealed record ReleaseFeed(int SchemaVersion, string Revision, JsonElement Releases);
 
-    private sealed record LegacyCombinedFeed(int SchemaVersion, LegacyReleaseTarget[] Releases, CriticalAdvisory[] Advisories);
-
     private sealed record VersionedRelease(string Version, string Channel, ReleaseTargetFeed[] Targets);
 
     private sealed record ReleaseTargetFeed(
         string Platform, string Architecture, string Framework, string Distribution, string[] Installations,
         DateTimeOffset? PublishedAt = null);
-
-    private sealed record LegacyReleaseTarget(
-        NuGetVersion Version, string Platform, string Architecture, string Framework, string Distribution,
-        string? Installation = null)
-    {
-        [DisallowNull]
-        public string? Channel { get; init; }
-    }
 
     /// <summary>
     /// Finds the newest eligible release not affected by any active advisory.
