@@ -87,7 +87,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     private const string InvalidReleaseMessage = "Invalid release list.";
 
     private static readonly Regex SemanticVersionPattern = new(
-        @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$",
+        @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?\z",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     private static readonly JsonSerializerOptions Options = new()
@@ -255,15 +255,15 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                 throw new JsonException(InvalidReleaseMessage);
             }
 
+            if (!TryParseSemanticVersion(release.Version, out var version))
+            {
+                throw new JsonException(InvalidReleaseMessage);
+            }
+
             // This build does not follow channels added later, so it cannot be offered their releases.
             if (release.Channel is not ("stable" or "preview"))
             {
                 continue;
-            }
-
-            if (!TryParseSemanticVersion(release.Version, out var version))
-            {
-                throw new JsonException(InvalidReleaseMessage);
             }
 
             if (version.IsPrerelease && release.Channel != "preview")
@@ -351,6 +351,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         && IsIdentifier(release.Framework)
         && IsIdentifier(release.Distribution)
         && (release.Channel is null || IsIdentifier(release.Channel))
+        && (release.Channel != "stable" || !release.Version.IsPrerelease)
         && (release.Installation is null || IsIdentifier(release.Installation));
 
     private static bool IsValidReleaseTarget(ReleaseTargetFeed? target) =>
