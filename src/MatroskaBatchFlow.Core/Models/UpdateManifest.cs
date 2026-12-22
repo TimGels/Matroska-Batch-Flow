@@ -108,7 +108,20 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     /// <param name="json">The feed or saved snapshot.</param>
     /// <returns>The validated manifest.</returns>
     /// <exception cref="JsonException">The manifest is incomplete, invalid or unsupported.</exception>
-    public static UpdateManifest Parse(string json) => ParseCached(json, null);
+    public static UpdateManifest Parse(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind == JsonValueKind.Object
+            && !root.TryGetProperty("advisories", out _)
+            && !root.TryGetProperty("availableReleases", out _)
+            && root.TryGetProperty("releases", out _))
+        {
+            return ParseUpdateFeed(root);
+        }
+
+        return ParseCached(root, null);
+    }
 
     /// <summary>
     /// Validates a cached advisory snapshot, optionally retaining warnings if the candidate list is invalid.
@@ -120,31 +133,25 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     public static UpdateManifest ParseCached(string json, Action<JsonException>? reportInvalidReleases)
     {
         using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
-        if (root.ValueKind != JsonValueKind.Object)
+        return ParseCached(document.RootElement, reportInvalidReleases);
+    }
+
+    private static UpdateManifest ParseCached(JsonElement root, Action<JsonException>? reportInvalidReleases)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("advisories", out _))
         {
             throw new JsonException("Invalid manifest.");
         }
 
-        // Check the current feed first: a future advisory feed may add a top-level releases field.
-        if (root.TryGetProperty("availableReleases", out _))
+        // Combined snapshots had no revision. A current snapshot may also contain a future releases field.
+        if (!root.TryGetProperty("revision", out _)
+            && !root.TryGetProperty("availableReleases", out _)
+            && root.TryGetProperty("releases", out _))
         {
-            return ParseAdvisoryFeed(root, reportInvalidReleases);
+            return ParseLegacyCombinedFeed(root);
         }
 
-        if (root.TryGetProperty("advisories", out _))
-        {
-            return root.TryGetProperty("releases", out _)
-                ? ParseLegacyCombinedFeed(root)
-                : ParseAdvisoryFeed(root, reportInvalidReleases);
-        }
-
-        if (root.TryGetProperty("releases", out _))
-        {
-            return ParseUpdateFeed(root);
-        }
-
-        throw new JsonException("Invalid manifest.");
+        return ParseAdvisoryFeed(root, reportInvalidReleases);
     }
 
     /// <summary>
@@ -400,6 +407,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         NuGetVersion Version, string Platform, string Architecture, string Framework, string Distribution,
         string? Installation = null)
     {
+        [DisallowNull]
         public string? Channel { get; init; }
     }
 
