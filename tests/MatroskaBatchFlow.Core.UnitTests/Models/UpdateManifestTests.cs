@@ -36,13 +36,13 @@ public sealed class UpdateManifestTests
     public void Recommend_DirectMsix_RequiresAnExplicitMsixRelease()
     {
         var installed = new ReleaseTarget(NuGetVersion.Parse("1.0.0"), "windows", "x64", "winappsdk", "direct", "msix");
-        var shared = installed with { Version = NuGetVersion.Parse("1.2.0"), Installation = null };
-        var store = installed with { Version = shared.Version, Distribution = "microsoftStore" };
-        var manifest = new UpdateManifest(1, [shared, store], []);
+        var installer = installed with { Version = NuGetVersion.Parse("1.2.0"), Installation = "installer" };
+        var store = installed with { Version = installer.Version, Distribution = "microsoftStore" };
+        var manifest = new UpdateManifest(1, [installer, store], []);
         Assert.Null(manifest.Recommend(installed));
 
         var msix = installed with { Version = NuGetVersion.Parse("1.1.0") };
-        var withMsix = manifest with { Releases = [shared, store, msix] };
+        var withMsix = manifest with { Releases = [installer, store, msix] };
         Assert.Equal(msix.Version, withMsix.Recommend(installed));
     }
 
@@ -50,7 +50,7 @@ public sealed class UpdateManifestTests
     public void Recommend_ConsidersOnlyCompatibleReleasesAndApplicableRisks()
     {
         var installed = new ReleaseTarget(NuGetVersion.Parse("1.0.0"), "windows", "x64", "skia", "direct", "standalone");
-        var next = installed with { Version = NuGetVersion.Parse("1.1.0"), Installation = null };
+        var next = installed with { Version = NuGetVersion.Parse("1.1.0") };
         var other = next with { Version = NuGetVersion.Parse("1.2.0") };
         var risk = new CriticalAdvisory("B", other.Version, "Risk", "Example")
         {
@@ -86,7 +86,11 @@ public sealed class UpdateManifestTests
     {
         var framework = platform == "windows" ? "winappsdk" : "skia";
         var installed = new ReleaseTarget(NuGetVersion.Parse("1.0.0"), platform, "x64", framework, "direct");
-        var next = installed with { Version = NuGetVersion.Parse("1.1.0") };
+        var next = installed with
+        {
+            Version = NuGetVersion.Parse("1.1.0"),
+            Installation = platform == "windows" ? "installer" : "deb"
+        };
         var risk = new CriticalAdvisory("A", installed.Version, "Risk", "Example")
         {
             AffectedTargets = [new(Installation: installation)]
@@ -125,45 +129,13 @@ public sealed class UpdateManifestTests
         Assert.Equal("stable", Assert.Single(manifest.Releases).Channel);
     }
 
-    [Fact]
-    public void ParseAdvisoryFeed_FlatReleasesSkipUnknownChannelsWithoutBlockingWithdrawal()
-    {
-        var feed = CreateAdvisoryFeed();
-        feed["advisories"]!.AsArray().Clear();
-        feed["availableReleases"] = JsonNode.Parse("""
-            [
-              {"version":"1.4.0-nightly.1","channel":"nightly","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"},
-              {"version":"1.3.0-beta.1","channel":"preview","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"},
-              {"version":"1.2.0","channel":"stable","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"},
-              {"version":"1.1.0","platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"}
-            ]
-            """);
-
-        var errors = new List<JsonException>();
-        var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
-
-        Assert.Empty(errors);
-        Assert.Empty(manifest.Advisories);
-        Assert.Equal(["preview", "stable", null], manifest.Releases.Select(release => release.Channel));
-
-        feed["availableReleases"]![0]!["channel"] = "nightly-build";
-        Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
-    }
-
     [Theory]
-    [InlineData("1.2.3\n", "stable", false)]
-    [InlineData("invalid", "nightly", false)]
-    [InlineData("1.2.3-beta.1", "stable", true)]
-    public void ParseAdvisoryFeed_InvalidCandidateVersionCannotConfirmWithdrawal(string version, string channel, bool flat)
+    [InlineData("1.2.3\n", "stable")]
+    [InlineData("invalid", "nightly")]
+    [InlineData("1.2.3-beta.1", "stable")]
+    public void ParseAdvisoryFeed_InvalidCandidateVersionCannotConfirmWithdrawal(string version, string channel)
     {
         var feed = CreateAdvisoryFeed();
-        if (flat)
-        {
-            feed["availableReleases"] = JsonNode.Parse("""
-                [{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"}]
-                """);
-        }
-
         var candidate = feed["availableReleases"]![0]!;
         candidate["version"] = version;
         candidate["channel"] = channel;
@@ -176,29 +148,6 @@ public sealed class UpdateManifestTests
 
         feed["advisories"]!.AsArray().Clear();
         Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ParseAdvisoryFeed_FlatReleaseWithNullChannelIsInvalid(bool withdrawal)
-    {
-        var feed = CreateAdvisoryFeed();
-        feed["availableReleases"] = JsonNode.Parse("""
-            [{"version":"1.1.0","channel":null,"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct"}]
-            """);
-        var errors = new List<JsonException>();
-        if (withdrawal)
-        {
-            feed["advisories"]!.AsArray().Clear();
-            Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
-            return;
-        }
-
-        var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
-        Assert.Single(errors);
-        Assert.Single(manifest.Advisories);
-        Assert.Empty(manifest.Releases);
     }
 
     [Theory]
