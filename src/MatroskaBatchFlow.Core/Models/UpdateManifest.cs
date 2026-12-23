@@ -324,8 +324,8 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         if (installation is not ("installer" or "standalone" or "msix" or "appImage" or "deb"))
             return true;
 
-        if (target.Distribution == "microsoftStore")
-            return installation == "msix";
+        if (target.Distribution == "microsoftStore" && installation != "msix")
+            return false;
 
         return target.Platform switch
         {
@@ -341,7 +341,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
             return null;
 
         if (element.ValueKind == JsonValueKind.String
-            && element.GetString() is { } value
+            && element.Deserialize<string>(Options) is { } value
             && (value.EndsWith('Z') || value.EndsWith("+00:00", StringComparison.Ordinal))
             && element.TryGetDateTimeOffset(out var publishedAt))
         {

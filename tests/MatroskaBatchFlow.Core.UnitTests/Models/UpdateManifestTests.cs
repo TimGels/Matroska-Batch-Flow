@@ -155,6 +155,7 @@ public sealed class UpdateManifestTests
     [Theory]
     [InlineData("windows", "direct", "deb")]
     [InlineData("linux", "direct", "msix")]
+    [InlineData("linux", "microsoftStore", "msix")]
     [InlineData("windows", "microsoftStore", "installer")]
     public void ParseAdvisoryFeed_IncompatibleKnownInstallationCannotConfirmWithdrawal(
         string platform, string distribution, string installation)
@@ -228,6 +229,21 @@ public sealed class UpdateManifestTests
 
         feed["advisories"]!.AsArray().Clear();
         Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
+    }
+
+    [Fact]
+    public void ParseAdvisoryFeed_InvalidUnicodeInPublicationTimePreservesWarnings()
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["availableReleases"]![0]!["targets"]![0]!["publishedAt"] = "timestamp";
+        var json = feed.ToJsonString().Replace("\"timestamp\"", "\"\\uDC00\"", StringComparison.Ordinal);
+        var errors = new List<JsonException>();
+
+        var manifest = UpdateManifest.ParseAdvisoryFeed(json, errors.Add);
+
+        Assert.Single(errors);
+        Assert.Single(manifest.Advisories);
+        Assert.Empty(manifest.Releases);
     }
 
     [Theory]
