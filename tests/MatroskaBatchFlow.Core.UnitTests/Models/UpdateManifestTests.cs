@@ -439,6 +439,30 @@ public sealed class UpdateManifestTests
     }
 
     [Fact]
+    public void Parse_AcceptsMaximumCoreComponentsAndLargerNumericPrerelease()
+    {
+        const string version = "2147483647.2147483647.2147483647-beta.2147483648";
+        var feed = CreateAdvisoryFeed();
+        feed["advisories"]![0]!["fixedVersion"] = version;
+
+        var advisory = Assert.Single(UpdateManifest.Parse(feed.ToJsonString()).Advisories);
+
+        Assert.Equal(version, advisory.FixedVersion?.ToNormalizedString());
+    }
+
+    [Theory]
+    [InlineData("2147483648.0.0")]
+    [InlineData("1.2147483648.0")]
+    [InlineData("1.0.2147483648")]
+    public void Parse_RejectsAdvisoryVersionWithOutOfRangeCoreComponent(string version)
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["advisories"]![0]!["fixedVersion"] = version;
+
+        Assert.Throws<JsonException>(() => UpdateManifest.Parse(feed.ToJsonString()));
+    }
+
+    [Fact]
     public void Parse_IgnoresUnknownFieldsByWideningTargetRules()
     {
         var feed = CreateAdvisoryFeed();
