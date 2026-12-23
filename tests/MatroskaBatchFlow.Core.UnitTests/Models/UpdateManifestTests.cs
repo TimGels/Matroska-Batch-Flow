@@ -153,6 +153,84 @@ public sealed class UpdateManifestTests
     }
 
     [Theory]
+    [InlineData("windows", "direct", "deb")]
+    [InlineData("linux", "direct", "msix")]
+    [InlineData("windows", "microsoftStore", "installer")]
+    public void ParseAdvisoryFeed_IncompatibleKnownInstallationCannotConfirmWithdrawal(
+        string platform, string distribution, string installation)
+    {
+        var feed = CreateAdvisoryFeed();
+        var target = feed["availableReleases"]![0]!["targets"]![0]!;
+        target["platform"] = platform;
+        target["distribution"] = distribution;
+        target["installations"] = new JsonArray(installation);
+
+        AssertInvalidCandidatesCannotConfirmWithdrawal(feed);
+    }
+
+    [Theory]
+    [InlineData("windows", "microsoftStore", "futurePackage")]
+    [InlineData("futureOs", "direct", "deb")]
+    [InlineData("windows", "futureStore", "installer")]
+    public void Parse_AcceptsFutureInstallationAndTargetIdentifiers(string platform, string distribution, string installation)
+    {
+        var feed = CreateAdvisoryFeed();
+        var target = feed["availableReleases"]![0]!["targets"]![0]!;
+        target["platform"] = platform;
+        target["distribution"] = distribution;
+        target["installations"] = new JsonArray(installation);
+        feed["advisories"]!.AsArray().Clear();
+
+        var manifest = UpdateManifest.Parse(feed.ToJsonString());
+
+        Assert.Equal(installation, Assert.Single(manifest.Releases).Installation);
+        Assert.Empty(manifest.Advisories);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2026-12-01T00:00:00Z")]
+    [InlineData("2026-12-01T00:00:00+00:00")]
+    public void Parse_AcceptsOmittedOrUtcReleasePublicationTime(string? publishedAt)
+    {
+        var feed = CreateAdvisoryFeed();
+        if (publishedAt is not null)
+        {
+            feed["availableReleases"]![0]!["targets"]![0]!["publishedAt"] = publishedAt;
+        }
+
+        feed["advisories"]!.AsArray().Clear();
+        var manifest = UpdateManifest.Parse(feed.ToJsonString());
+        var expected = publishedAt is null ? (DateTimeOffset?)null : new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(expected, Assert.Single(manifest.Releases).PublishedAt);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("2026-12-01T01:00:00+01:00")]
+    [InlineData("2026-12-01T00:00:00")]
+    public void ParseAdvisoryFeed_InvalidPublicationTimeCannotConfirmWithdrawal(string? publishedAt)
+    {
+        var feed = CreateAdvisoryFeed();
+        feed["availableReleases"]![0]!["targets"]![0]!["publishedAt"] = publishedAt;
+
+        AssertInvalidCandidatesCannotConfirmWithdrawal(feed);
+    }
+
+    private static void AssertInvalidCandidatesCannotConfirmWithdrawal(JsonObject feed)
+    {
+        var errors = new List<JsonException>();
+        var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
+        Assert.Single(errors);
+        Assert.Single(manifest.Advisories);
+        Assert.Empty(manifest.Releases);
+
+        feed["advisories"]!.AsArray().Clear();
+        Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
+    }
+
+    [Theory]
     [InlineData("1.2.3\n", "stable")]
     [InlineData("invalid", "nightly")]
     [InlineData("1.2.3-beta.1", "stable")]
