@@ -120,6 +120,7 @@ public sealed class UpdateManifestTests
     public void Parse_SkipsReleasesFromChannelsThisBuildDoesNotFollow()
     {
         var feed = CreateAdvisoryFeed();
+        feed["advisories"]!.AsArray().Clear();
         var nightly = feed["availableReleases"]![0]!.DeepClone();
         nightly["version"] = "1.2.0-nightly.1";
         nightly["channel"] = "nightly";
@@ -127,6 +128,27 @@ public sealed class UpdateManifestTests
 
         var manifest = UpdateManifest.Parse(feed.ToJsonString());
         Assert.Equal("stable", Assert.Single(manifest.Releases).Channel);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    [InlineData("""[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":[null]}]""")]
+    public void ParseAdvisoryFeed_InvalidTargetsOnUnknownChannelCannotConfirmWithdrawal(string targets)
+    {
+        var feed = CreateAdvisoryFeed();
+        var candidate = feed["availableReleases"]![0]!;
+        candidate["channel"] = "nightly";
+        candidate["targets"] = JsonNode.Parse(targets);
+
+        var errors = new List<JsonException>();
+        var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
+        Assert.Single(errors);
+        Assert.Single(manifest.Advisories);
+        Assert.Empty(manifest.Releases);
+
+        feed["advisories"]!.AsArray().Clear();
+        Assert.Throws<JsonException>(() => UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add));
     }
 
     [Theory]

@@ -221,23 +221,23 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                 throw new JsonException(InvalidReleaseMessage);
             }
 
-            // This build does not follow channels added later, so it cannot be offered their releases.
-            if (release.Channel is not ("stable" or "preview"))
-            {
-                continue;
-            }
-
-            if (version.IsPrerelease && release.Channel != "preview")
+            if (version.IsPrerelease && release.Channel == "stable")
             {
                 throw new JsonException(InvalidReleaseMessage);
             }
 
-            if (!seenVersions.Add(SemVerComparer.GetPrecedenceKey(version))
-                || release.Targets is null || release.Targets.Length == 0)
+            if (release.Targets is null || release.Targets.Length == 0)
             {
                 throw new JsonException(InvalidReleaseMessage);
             }
 
+            if (!seenVersions.Add(SemVerComparer.GetPrecedenceKey(version)))
+            {
+                throw new JsonException(InvalidReleaseMessage);
+            }
+
+            // Validate every entry before letting the feed confirm withdrawal, even for channels we cannot offer.
+            var supportedChannel = release.Channel is "stable" or "preview";
             var seenTargets = new HashSet<(string Platform, string Architecture, string Framework, string Distribution)>();
             foreach (var target in release.Targets)
             {
@@ -253,12 +253,16 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
 
                 if (target.Installations.Length == 0)
                 {
-                    flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution)
+                    if (supportedChannel)
                     {
-                        Channel = release.Channel,
-                        PublishedAt = target.PublishedAt,
-                        IsAvailable = false
-                    });
+                        flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution)
+                        {
+                            Channel = release.Channel,
+                            PublishedAt = target.PublishedAt,
+                            IsAvailable = false
+                        });
+                    }
+
                     continue;
                 }
 
@@ -275,11 +279,14 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                         throw new JsonException(InvalidReleaseMessage);
                     }
 
-                    flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution, installation)
+                    if (supportedChannel)
                     {
-                        Channel = release.Channel,
-                        PublishedAt = target.PublishedAt
-                    });
+                        flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution, installation)
+                        {
+                            Channel = release.Channel,
+                            PublishedAt = target.PublishedAt
+                        });
+                    }
                 }
             }
         }
