@@ -251,9 +251,10 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                 if (!IsValidReleaseTarget(target))
                 {
                     throw new JsonException(
-                        $"Release [{releaseIndex}].targets[{targetIndex}] must have valid identifiers, an installation list, and a UTC publication time if provided.");
+                        $"Release [{releaseIndex}].targets[{targetIndex}] must have valid identifiers and an installation list.");
                 }
 
+                var publishedAt = ParseReleasePublicationTime(target.PublishedAt, releaseIndex, targetIndex);
                 if (!seenTargets.Add((target.Platform, target.Architecture, target.Framework, target.Distribution)))
                 {
                     throw new JsonException($"Release [{releaseIndex}].targets[{targetIndex}] duplicates an earlier target.");
@@ -266,7 +267,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                         flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution)
                         {
                             Channel = release.Channel,
-                            PublishedAt = target.PublishedAt,
+                            PublishedAt = publishedAt,
                             IsAvailable = false
                         });
                     }
@@ -283,6 +284,12 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                             $"Release [{releaseIndex}].targets[{targetIndex}].installations[{installationIndex}] must be a valid identifier.");
                     }
 
+                    if (!IsCompatibleReleaseInstallation(target, installation))
+                    {
+                        throw new JsonException(
+                            $"Release [{releaseIndex}].targets[{targetIndex}].installations[{installationIndex}] is incompatible with its platform or distribution.");
+                    }
+
                     if (!seenInstallations.Add(installation))
                     {
                         throw new JsonException(
@@ -294,7 +301,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                         flattened.Add(new ReleaseTarget(version, target.Platform, target.Architecture, target.Framework, target.Distribution, installation)
                         {
                             Channel = release.Channel,
-                            PublishedAt = target.PublishedAt
+                            PublishedAt = publishedAt
                         });
                     }
                 }
@@ -310,8 +317,39 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
         && IsIdentifier(target.Architecture)
         && IsIdentifier(target.Framework)
         && IsIdentifier(target.Distribution)
-        && target.Installations is not null
-        && (target.PublishedAt is null || target.PublishedAt.Value.Offset == TimeSpan.Zero);
+        && target.Installations is not null;
+
+    private static bool IsCompatibleReleaseInstallation(ReleaseTargetFeed target, string installation)
+    {
+        if (installation is not ("installer" or "standalone" or "msix" or "appImage" or "deb"))
+            return true;
+
+        if (target.Distribution == "microsoftStore")
+            return installation == "msix";
+
+        return target.Platform switch
+        {
+            "windows" => installation is "installer" or "standalone" or "msix",
+            "linux" => installation is "appImage" or "deb",
+            _ => true
+        };
+    }
+
+    private static DateTimeOffset? ParseReleasePublicationTime(JsonElement element, int releaseIndex, int targetIndex)
+    {
+        if (element.ValueKind == JsonValueKind.Undefined)
+            return null;
+
+        if (element.ValueKind == JsonValueKind.String
+            && element.GetString() is { } value
+            && (value.EndsWith('Z') || value.EndsWith("+00:00", StringComparison.Ordinal))
+            && element.TryGetDateTimeOffset(out var publishedAt))
+        {
+            return publishedAt;
+        }
+
+        throw new JsonException($"Release [{releaseIndex}].targets[{targetIndex}].publishedAt must be a UTC timestamp if provided.");
+    }
 
     private static void ValidateAdvisories(int schemaVersion, CriticalAdvisory[] advisories)
     {
@@ -350,7 +388,7 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
 
     private sealed record ReleaseTargetFeed(
         string Platform, string Architecture, string Framework, string Distribution, string[] Installations,
-        DateTimeOffset? PublishedAt = null);
+        JsonElement PublishedAt = default);
 
     /// <summary>
     /// Finds the newest eligible release not affected by any active advisory.
