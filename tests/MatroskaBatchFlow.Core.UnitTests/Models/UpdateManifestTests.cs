@@ -131,10 +131,11 @@ public sealed class UpdateManifestTests
     }
 
     [Theory]
-    [InlineData("[]")]
-    [InlineData("[null]")]
-    [InlineData("""[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":[null]}]""")]
-    public void ParseAdvisoryFeed_InvalidTargetsOnUnknownChannelCannotConfirmWithdrawal(string targets)
+    [InlineData("[]", "Release [0].targets must contain at least one target.")]
+    [InlineData("[null]", "Release [0].targets[0] must have valid identifiers")]
+    [InlineData("""[{"platform":"windows","architecture":"x64","framework":"winappsdk","distribution":"direct","installations":[null]}]""",
+        "Release [0].targets[0].installations[0] must be a valid identifier.")]
+    public void ParseAdvisoryFeed_InvalidTargetsOnUnknownChannelCannotConfirmWithdrawal(string targets, string diagnostic)
     {
         var feed = CreateAdvisoryFeed();
         var candidate = feed["availableReleases"]![0]!;
@@ -143,7 +144,7 @@ public sealed class UpdateManifestTests
 
         var errors = new List<JsonException>();
         var manifest = UpdateManifest.ParseAdvisoryFeed(feed.ToJsonString(), errors.Add);
-        Assert.Single(errors);
+        Assert.StartsWith(diagnostic, Assert.Single(errors).Message);
         Assert.Single(manifest.Advisories);
         Assert.Empty(manifest.Releases);
 

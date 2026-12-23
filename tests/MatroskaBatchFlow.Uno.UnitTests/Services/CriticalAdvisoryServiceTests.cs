@@ -50,7 +50,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Fact]
     public async Task CheckAsync_LogsAnEmptyFeedAndARecentCacheHitAtInformation()
     {
-        var logger = new InformationLogger();
+        var logger = new RecordingLogger();
         var transport = new Transport { Body = EmptyFeed };
         using var service = Create(Installer, transport, logger: logger);
 
@@ -63,6 +63,27 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
             "Critical advisory feed received with 0 advisories.",
             "Critical advisory refresh skipped: the cached feed is still current."
         ], logger.Messages);
+    }
+
+    [Theory]
+    [InlineData(false, "1.2.3")]
+    [InlineData(true, "none (unsupported advisory requirements)")]
+    public async Task CheckAsync_LogsTheRecommendationDecisionAtDebug(bool unsupportedRequirement, string recommendation)
+    {
+        var logger = new RecordingLogger(LogLevel.Debug);
+        var transport = new Transport
+        {
+            Body = unsupportedRequirement
+                ? FeedWith("advisories", "id", "A", risk => risk["requires"] = new JsonArray("newFeature"))
+                : Feed
+        };
+        using var service = Create(Installer, transport, logger: logger);
+
+        await service.CheckAsync();
+
+        var evaluation = Assert.Single(logger.Messages,
+            message => message.StartsWith("Critical advisory evaluation", StringComparison.Ordinal));
+        Assert.Equal($"Critical advisory evaluation for 1.2.1: 1 of 3 advisories apply. Update recommendation: {recommendation}.", evaluation);
     }
 
     [Fact]
@@ -349,7 +370,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
               {"id":"A","title":"Risk","message":"Avoid editing","affectedFrom":"1.2.0"}
             ]}
             """);
-        var logger = new InformationLogger();
+        var logger = new RecordingLogger();
         var transport = new Transport { Body = null };
         using var service = Create(Installer, transport, logger: logger);
         await service.CheckAsync();
@@ -631,7 +652,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_OptOutCancelsSharedCheckAndSurvivesRestart()
     {
-        var logger = new InformationLogger();
+        var logger = new RecordingLogger();
         var transport = new Transport { Hold = true };
         using var service = Create(Installer, transport, logger: logger);
         var first = service.CheckAsync();
@@ -663,7 +684,7 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     [Fact]
     public async Task SetEnabledAsync_OptOutDuringCacheSaveLogsCancellationWithoutPublishingWarnings()
     {
-        var logger = new InformationLogger();
+        var logger = new RecordingLogger();
         var cache = new PausedSave(Settings<UpdateCache>());
         using var service = Create(Installer, cache: cache, logger: logger);
         var warningChanges = 0;
@@ -732,13 +753,13 @@ public sealed class CriticalAdvisoryServiceTests : IDisposable
     private WritableJsonSettings<T> Settings<T>() where T : class, new() =>
         new(NullLogger<WritableJsonSettings<T>>.Instance, Path.Combine(_directory, $"{typeof(T).Name}.json"));
 
-    private sealed class InformationLogger : ILogger<CriticalAdvisoryService>
+    private sealed class RecordingLogger(LogLevel minimumLevel = LogLevel.Information) : ILogger<CriticalAdvisoryService>
     {
         public List<string> Messages { get; } = [];
 
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
-        public bool IsEnabled(LogLevel logLevel) => logLevel is >= LogLevel.Information and < LogLevel.None;
+        public bool IsEnabled(LogLevel logLevel) => logLevel >= minimumLevel && logLevel < LogLevel.None;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
             Func<TState, Exception?, string> formatter)
