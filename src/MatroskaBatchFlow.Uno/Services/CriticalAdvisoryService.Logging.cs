@@ -26,6 +26,10 @@ public sealed partial class CriticalAdvisoryService
     [LoggerMessage(Level = LogLevel.Debug, Message = "Critical advisory refresh failure details.")]
     private partial void LogCheckFailed(Exception ex);
 
+    [LoggerMessage(Level = LogLevel.Debug,
+        Message = "Critical advisory evaluation for {InstalledVersion}: {AffectedCount} of {AdvisoryCount} advisories apply. Update recommendation: {Recommendation}.")]
+    private partial void LogAdvisoryEvaluation(string installedVersion, int affectedCount, int advisoryCount, string recommendation);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not reload the critical advisory cache. Retaining known warnings.")]
     private partial void LogCacheReadFailed(Exception ex);
 

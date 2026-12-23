@@ -12,7 +12,7 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// Shares a bounded startup request and retains validated warnings when the website is unavailable.
 /// </summary>
 /// <remarks>
-/// Check outcomes are logged at Information, with refresh failure exceptions at Debug.
+/// Check outcomes are logged at Information, with evaluation results and refresh failure exceptions at Debug.
 /// </remarks>
 public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, IDisposable
 {
@@ -328,10 +328,24 @@ public sealed partial class CriticalAdvisoryService : ICriticalAdvisoryService, 
             return [];
 
         var affected = manifest.Advisories.Where(item => item.Affects(_installed)).ToArray();
+        var version = affected.Length > 0 && allowLinks ? manifest.Recommend(_installed) : null;
+
+        if (_logger.IsEnabled(LogLevel.Debug))
+        {
+            var recommendation = version switch
+            {
+                not null => version.ToNormalizedString(),
+                _ when affected.Length == 0 => "none (no advisories apply)",
+                _ when !allowLinks => "none (no current validated feed for links)",
+                _ when affected.Any(item => item.HasUnsupportedRequirements) => "none (unsupported advisory requirements)",
+                _ => "none (no compatible, unaffected update found)"
+            };
+            LogAdvisoryEvaluation(_installed.Version.ToNormalizedString(), affected.Length, manifest.Advisories.Length, recommendation);
+        }
+
         if (affected.Length == 0)
             return [];
 
-        var version = allowLinks ? manifest.Recommend(_installed) : null;
         var update = version is null ? null : _installed.IsStore
             ? ProjectLinks.StoreListing
             : ProjectLinks.ReleasePage(version);

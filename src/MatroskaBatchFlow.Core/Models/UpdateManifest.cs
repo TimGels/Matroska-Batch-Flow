@@ -84,7 +84,7 @@ public sealed record CriticalAdvisory(
 public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases, CriticalAdvisory[] Advisories)
 {
     private const string InvalidAdvisoryMessage = "Invalid critical advisory.";
-    private const string InvalidReleaseMessage = "Invalid release list.";
+    private const string InvalidReleaseListMessage = "Release list must be a JSON array.";
 
     // NuGetVersion also accepts whitespace and four-part versions. Enforce the
     // SemVer 2.0.0 grammar first, using \z because $ allows a final newline.
@@ -199,11 +199,11 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     {
         if (element.ValueKind != JsonValueKind.Array)
         {
-            throw new JsonException(InvalidReleaseMessage);
+            throw new JsonException(InvalidReleaseListMessage);
         }
 
         var releases = element.Deserialize<VersionedRelease[]>(Options)
-            ?? throw new JsonException(InvalidReleaseMessage);
+            ?? throw new JsonException(InvalidReleaseListMessage);
         return FlattenAndValidateReleases(releases);
     }
 
@@ -211,46 +211,52 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     {
         var seenVersions = new HashSet<string>(StringComparer.Ordinal);
         var flattened = new List<ReleaseTarget>();
-        foreach (var release in releases)
+        foreach (var (releaseIndex, release) in releases.Index())
         {
-            if (release is null || !IsIdentifier(release.Channel))
+            if (release is null)
             {
-                throw new JsonException(InvalidReleaseMessage);
+                throw new JsonException($"Release [{releaseIndex}] must not be null.");
+            }
+
+            if (!IsIdentifier(release.Channel))
+            {
+                throw new JsonException($"Release [{releaseIndex}].channel must be a valid identifier.");
             }
 
             if (!TryParseSemanticVersion(release.Version, out var version))
             {
-                throw new JsonException(InvalidReleaseMessage);
+                throw new JsonException($"Release [{releaseIndex}].version must be a valid SemVer version.");
             }
 
             if (version.IsPrerelease && release.Channel == "stable")
             {
-                throw new JsonException(InvalidReleaseMessage);
+                throw new JsonException($"Release [{releaseIndex}] is a prerelease on the stable channel.");
             }
 
             if (release.Targets is null || release.Targets.Length == 0)
             {
-                throw new JsonException(InvalidReleaseMessage);
+                throw new JsonException($"Release [{releaseIndex}].targets must contain at least one target.");
             }
 
             if (!seenVersions.Add(SemVerComparer.GetPrecedenceKey(version)))
             {
-                throw new JsonException(InvalidReleaseMessage);
+                throw new JsonException($"Release [{releaseIndex}] duplicates an earlier version (ignoring build metadata).");
             }
 
             // Validate every entry before letting the feed confirm withdrawal, even for channels we cannot offer.
             var supportedChannel = release.Channel is "stable" or "preview";
             var seenTargets = new HashSet<(string Platform, string Architecture, string Framework, string Distribution)>();
-            foreach (var target in release.Targets)
+            foreach (var (targetIndex, target) in release.Targets.Index())
             {
                 if (!IsValidReleaseTarget(target))
                 {
-                    throw new JsonException(InvalidReleaseMessage);
+                    throw new JsonException(
+                        $"Release [{releaseIndex}].targets[{targetIndex}] must have valid identifiers, an installation list, and a UTC publication time if provided.");
                 }
 
                 if (!seenTargets.Add((target.Platform, target.Architecture, target.Framework, target.Distribution)))
                 {
-                    throw new JsonException(InvalidReleaseMessage);
+                    throw new JsonException($"Release [{releaseIndex}].targets[{targetIndex}] duplicates an earlier target.");
                 }
 
                 if (target.Installations.Length == 0)
@@ -269,16 +275,18 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
                 }
 
                 var seenInstallations = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var installation in target.Installations)
+                foreach (var (installationIndex, installation) in target.Installations.Index())
                 {
                     if (installation is null || !IsIdentifier(installation))
                     {
-                        throw new JsonException(InvalidReleaseMessage);
+                        throw new JsonException(
+                            $"Release [{releaseIndex}].targets[{targetIndex}].installations[{installationIndex}] must be a valid identifier.");
                     }
 
                     if (!seenInstallations.Add(installation))
                     {
-                        throw new JsonException(InvalidReleaseMessage);
+                        throw new JsonException(
+                            $"Release [{releaseIndex}].targets[{targetIndex}].installations[{installationIndex}] duplicates an earlier installation method.");
                     }
 
                     if (supportedChannel)
