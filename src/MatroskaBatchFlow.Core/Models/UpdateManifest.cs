@@ -86,6 +86,8 @@ public sealed record UpdateManifest(int SchemaVersion, ReleaseTarget[] Releases,
     private const string InvalidAdvisoryMessage = "Invalid critical advisory.";
     private const string InvalidReleaseMessage = "Invalid release list.";
 
+    // NuGetVersion also accepts whitespace and four-part versions. Enforce the
+    // SemVer 2.0.0 grammar first, using \z because $ allows a final newline.
     private static readonly Regex SemanticVersionPattern = new(
         @"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-((?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?\z",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
