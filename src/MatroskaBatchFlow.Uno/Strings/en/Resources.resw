@@ -126,10 +126,10 @@
     <value>MatroskaBatchFlow.Uno-en</value>
   </data>
   <data name="SettingsCriticalAdvisories.Header" xml:space="preserve"><value>Check for critical advisories</value></data>
-  <data name="SettingsCriticalAdvisories.Description" xml:space="preserve"><value>Check online at startup for serious issues affecting this version. Turning this off also hides existing warnings.</value></data>
+  <data name="SettingsCriticalAdvisories.Description" xml:space="preserve"><value>Check online at startup for serious issues affecting this version. Turning this off also hides existing critical advisories.</value></data>
   <data name="SettingsCriticalAdvisoriesToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Check for critical advisories</value></data>
   <data name="AdvisoryPreferenceError.Message" xml:space="preserve"><value>Could not save your advisory preference. It may change when you restart the app.</value></data>
-  <data name="AdvisoryDialogTitle" xml:space="preserve"><value>Critical warning for this version</value></data>
+  <data name="AdvisoryDialogTitle" xml:space="preserve"><value>Critical advisory for this version</value></data>
   <data name="AdvisoryIndicatorSingle" xml:space="preserve"><value>Critical advisory</value></data>
   <data name="AdvisoryIndicatorMultiple" xml:space="preserve"><value>{0} critical advisories</value></data>
   <data name="AdvisoryViewDetails.Content" xml:space="preserve"><value>View advisory</value></data>
