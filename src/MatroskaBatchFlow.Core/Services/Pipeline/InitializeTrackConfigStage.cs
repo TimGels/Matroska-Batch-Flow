@@ -5,11 +5,11 @@ using MatroskaBatchFlow.Core.Services.FileProcessing;
 namespace MatroskaBatchFlow.Core.Services.Pipeline;
 
 /// <summary>
-/// Pipeline stage that initializes per-file track configurations and applies processing rules
-/// for all scanned files in the context.
+/// Pipeline stage that adds the track slots of all scanned files in the context, then applies the processing rules
+/// once for the whole batch.
 /// </summary>
 /// <remarks>
-/// Reads <see cref="PipelineContextKeys.ScannedFiles"/> from the context.
+/// Reads <see cref="PipelineContextKeys.ScannedFiles"/> from the context. The scanned files must already be in the batch.
 /// Reports determinate progress as each file is processed.
 /// </remarks>
 public sealed class InitializeTrackConfigStage(
@@ -37,10 +37,8 @@ public sealed class InitializeTrackConfigStage(
         for (var index = 0; index < totalFiles; index++)
         {
             ct.ThrowIfCancellationRequested();
-            var file = scannedFiles[index];
 
-            trackConfigInitializer.Initialize(file, TrackType.Audio, TrackType.Video, TrackType.Text);
-            fileProcessingRuleEngine.Apply(file, batchConfig);
+            trackConfigInitializer.Initialize(scannedFiles[index], TrackType.Audio, TrackType.Video, TrackType.Text);
 
             progress?.Report((index + 1, totalFiles));
 
@@ -49,5 +47,13 @@ public sealed class InitializeTrackConfigStage(
             // the UI from freezing during a large batch.
             await Task.Yield();
         }
+
+        var lastSupportedFile = batchConfig.FileList.LastOrDefault(file => file.IsSupported);
+        if (lastSupportedFile is null)
+            return;
+
+        // Each rule reads every file in the batch, so one run covers the whole import. Only the batch title comes from
+        // the file passed here.
+        fileProcessingRuleEngine.Apply(lastSupportedFile, batchConfig);
     }
 }

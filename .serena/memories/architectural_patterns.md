@@ -160,8 +160,8 @@ Consistency rules that compare track properties across files use the **rolling r
 ### File Processing Sequence
 1. User adds files to batch. Dropped folders first go through `FindFilesInFoldersStage`, which adds their `.mkv` files (subfolders only when `UserSettings.Input.IncludeSubfolders` is on) and reports a drop with nothing to import
 2. MediaInfo scans each file
-3. `BatchTrackCountSynchronizer` creates per-file configurations (Stage 1)
-4. `FileProcessingEngine` applies all `IFileProcessingRule` implementations (Stage 2)
+3. `InitializeTrackConfigStage` adds the track slots of every new supported file to the global collections (`IBatchTrackConfigurationInitializer`)
+4. The same stage then runs `FileProcessingEngine` once for the whole batch. Every `IFileProcessingRule` reads all supported files, so running the rules for each file only repeats the work (O(N²)). The batch title comes from the file passed to `Apply`: the last supported one
 5. Global UI collections populated with smart defaults
 6. User can view/edit global configuration
 7. Command generator compares global vs per-file to produce mkvpropedit commands
