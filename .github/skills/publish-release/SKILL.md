@@ -10,7 +10,7 @@ A release touches two repositories: this app repo and the website (`TimGels/matr
 ## 1. Decide the version
 
 - Compare `main` with the last tag: `git log --oneline v<last>..origin/main`.
-- New features mean a minor bump (`0.15.0` → `0.16.0`). Fixes only mean a patch bump. Text-only fixes can wait for the next real change.
+- New features mean a minor bump (`0.15.0` → `0.16.0`). Fixes only mean a patch bump.
 - Releases are currently previews (`preview` channel, GitHub prerelease).
 - Don't publish a new Store build while the previous one is still in certification. A new submission replaces it and restarts review.
 
