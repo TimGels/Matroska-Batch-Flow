@@ -117,6 +117,27 @@ public class BatchConfigurationTests
     }
 
     [Fact]
+    public void FileListChange_KeepsTitleAndTrackValuesWhoseChangeIsOn()
+    {
+        // Arrange
+        var result = new MediaInfoResultBuilder().WithCreatingLibrary().AddTrackOfType(TrackType.Audio).Build();
+        var changedTrack = new TrackIntent(result.Media.Track[0]) { ShouldModifyLanguage = true };
+        var untouchedTrack = new TrackIntent(result.Media.Track[0]);
+        var config = new BatchConfiguration(_comparer, _logger) { ShouldModifyTitle = true };
+        config.AudioTracks.Add(changedTrack);
+        config.SubtitleTracks.Add(untouchedTrack);
+
+        // Act
+        config.FileList.Add(new ScannedFileInfo(result, "added.mkv"));
+
+        // Assert
+        Assert.True(config.IsTitleUserSet);
+        Assert.True(changedTrack.IsLanguageUserSet);
+        Assert.False(changedTrack.IsNameUserSet);
+        Assert.False(untouchedTrack.IsLanguageUserSet);
+    }
+
+    [Fact]
     public void MarkFileAsStale_ShouldTrackStaleFile()
     {
         // Arrange

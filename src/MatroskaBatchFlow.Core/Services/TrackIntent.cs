@@ -295,6 +295,37 @@ public sealed class TrackIntent(TrackInfo trackInfo) : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Marks every property whose change is switched on as user-set, so seed rules will leave the values that will be written untouched.
+    /// </summary>
+    public void MarkEnabledChangesUserSet()
+    {
+        if (_shouldModifyName)
+        {
+            MarkUserSet(TrackIntentProperty.Name);
+        }
+
+        if (_shouldModifyLanguage)
+        {
+            MarkUserSet(TrackIntentProperty.Language);
+        }
+
+        if (_shouldModifyDefaultFlag)
+        {
+            MarkUserSet(TrackIntentProperty.Default);
+        }
+
+        if (_shouldModifyForcedFlag)
+        {
+            MarkUserSet(TrackIntentProperty.Forced);
+        }
+
+        if (_shouldModifyEnabledFlag)
+        {
+            MarkUserSet(TrackIntentProperty.Enabled);
+        }
+    }
+
+    /// <summary>
     /// Clears the user-set flag for the specified property, or for all properties when
     /// <paramref name="property"/> is <see langword="null"/>. Seed rules may overwrite
     /// the corresponding values again after this call.

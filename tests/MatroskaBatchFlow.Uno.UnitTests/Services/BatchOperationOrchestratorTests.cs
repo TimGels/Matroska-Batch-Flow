@@ -27,6 +27,7 @@ public class BatchOperationOrchestratorTests
     private readonly InitializeTrackConfigStage _initTrackConfigStage;
     private readonly AddFilesToBatchStage _addFilesStage;
     private readonly RemoveFilesFromBatchStage _removeFilesStage;
+    private readonly RefreshTrackDefaultsStage _refreshTrackDefaultsStage;
     private readonly ValidateStage _validateStage;
     private readonly ILogger<BatchOperationOrchestrator> _logger;
 
@@ -61,6 +62,7 @@ public class BatchOperationOrchestratorTests
 
         _addFilesStage = new AddFilesToBatchStage(Substitute.For<IFileListAdapter>());
         _removeFilesStage = new RemoveFilesFromBatchStage(Substitute.For<IFileListAdapter>());
+        _refreshTrackDefaultsStage = new RefreshTrackDefaultsStage(Substitute.For<IFileProcessingEngine>(), Substitute.For<IBatchConfiguration>());
         _validateStage = new ValidateStage(Substitute.For<IValidationStateService>());
     }
 
@@ -191,6 +193,7 @@ public class BatchOperationOrchestratorTests
                     batchConfig),
                 new AddFilesToBatchStage(fileListAdapter),
                 new RemoveFilesFromBatchStage(fileListAdapter),
+                _refreshTrackDefaultsStage,
                 new ValidateStage(validationStateService),
                 Substitute.For<ILogger<BatchOperationOrchestrator>>());
 
@@ -291,9 +294,10 @@ public class BatchOperationOrchestratorTests
         await orchestrator.RemoveFilesAsync([file]);
 
         Assert.NotNull(capturedStages);
-        Assert.Equal(2, capturedStages.Count);
+        Assert.Equal(3, capturedStages.Count);
         Assert.Same(_removeFilesStage, capturedStages[0]);
-        Assert.Same(_validateStage, capturedStages[1]);
+        Assert.Same(_refreshTrackDefaultsStage, capturedStages[1]);
+        Assert.Same(_validateStage, capturedStages[2]);
     }
 
     [Fact]
@@ -345,6 +349,7 @@ public class BatchOperationOrchestratorTests
             _initTrackConfigStage,
             _addFilesStage,
             _removeFilesStage,
+            _refreshTrackDefaultsStage,
             _validateStage,
             _logger);
     }

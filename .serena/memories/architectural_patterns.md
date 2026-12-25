@@ -171,6 +171,10 @@ Consistency rules that compare track properties across files use the **rolling r
 - Automatic discovery: All rules registered in DI container
 - Sequential execution: Rules applied in registration order
 
+### Suggested Values After File List Changes
+- Removals run `RemoveFilesFromBatchStage`, `RefreshTrackDefaultsStage` and `ValidateStage`. The refresh stage runs the rules once with the last supported file, which also supplies the batch title. Pass the same file wherever the rules run (import, removal, reset), or the suggested title changes
+- When `FileList` changes, `BatchConfiguration` marks the title and track values whose change is switched on as user-set before the rules run. A value can only be edited while its change is on, so an untouched suggestion is also a choice and must not change unnoticed
+
 ## Critical application advisories
 
 - `View advisory` opens the trusted `/advisories/<id>/` article generated from Markdown when a current link is available. `Version details` always shows the ID, installed version, affected range and first fix locally, independently of network connectivity.

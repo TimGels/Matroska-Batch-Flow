@@ -134,6 +134,7 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<ScanFilesStage>();
             services.AddSingleton<RefreshStaleMetadataStage>();
             services.AddSingleton<InitializeTrackConfigStage>();
+            services.AddSingleton<RefreshTrackDefaultsStage>();
             services.AddSingleton<ValidateStage>();
 
             // Uno pipeline stages
