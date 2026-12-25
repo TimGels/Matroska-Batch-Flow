@@ -3,7 +3,7 @@
 > **Audience**: These instructions are for AI coding assistants, not for human developers.  
 > **Human developers**: See [README.md](../README.md) for setup and contribution guidelines.
 
-> **Last Updated**: 2026-12-23
+> **Last Updated**: 2026-12-25
 > **Next Review**: When architecture changes, new patterns are introduced, or build commands change
 > 
 > **Maintenance**: When making significant code changes, update this file and Serena memories to keep them in sync with the codebase.
@@ -98,6 +98,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
   - **Progress**: `ProcessRunner` passes every output line to an `onOutputLine` callback → `MkvPropeditOutputParser` reads `Progress: N%` → `IProgress<int>` → `FileProcessingReport.Progress` → `BatchExecutionReport.CurrentFile`/`Completed`/`OverallProgress` (canceled files do not count as progress). mkvpropedit only reports progress while it reads the whole file (e.g. `--add-track-statistics-tags`); on Windows `--ui-language en` is added at execution so the output is English
   - **Cancellation**: a running mkvpropedit is never stopped: it edits the file in place, and its progress output reaches us with a delay, so it cannot prove that writing has not started. `MkvPropeditExecutor` passes `CancellationToken.None` to `ProcessRunner` and only checks the caller's token before starting. Cancel lets the current file finish and marks the remaining files `Canceled`
   - `FileProcessingOrchestrator` must not use `ConfigureAwait(false)`: its per-file `Progress<int>` and status changes rely on the captured UI context
+  - **Refreshing processed files**: successfully processed files are marked stale, and the next import rescans them in `RefreshStaleMetadataStage`. It replaces each `FileList` entry in place, because removing the only file empties the batch and clears every edit
 
 - **Folder drops**: `InputViewModel.OnFilesDroppedAsync` passes dropped files and folders together to `IBatchOperationOrchestrator.ImportFilesAsync(files, folders)`. Only then does the import pipeline start with `FindFilesInFoldersStage`, so file-only imports skip its overlay. The stage uses Core's `FolderFileFinder` to add files with one of the `SupportedFormat.Extensions` (only `.mkv` today), the same list the checks use, so it never reads `ScanOptions` from `appsettings.json`. It skips hidden files and folders inside each dropped folder, as Explorer does by default (this also skips the Recycle Bin and, on Linux and macOS, dot folders), searches folders that only have the System attribute, searches subfolders only when `UserSettings.Input.IncludeSubfolders` is on (off by default), skips unreadable folders, always searches the dropped folder itself (drive roots are hidden System folders), adds each path once and sorts each folder's files with `FolderFileFinder.PathOrder`. When a drop leaves nothing to import, it sends `NoFilesInFoldersMessage`, which `MainPage` turns into a localized dialog. Dropped items without a file system path, such as folders on a phone or camera connected over USB, are skipped and reported with `DropItemsWithoutPathMessage`. Network shares have a path and are added normally, and the rest of the drop is still imported. Dropped files are never filtered by extension, so unsupported ones still reach the checks
 

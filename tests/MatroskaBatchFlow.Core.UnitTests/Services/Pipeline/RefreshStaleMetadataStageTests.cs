@@ -16,12 +16,10 @@ public class RefreshStaleMetadataStageTests
         // Arrange
         var fileScanner = Substitute.For<IFileScanner>();
         var batchConfig = CreateBatchConfiguration();
-        var pathComparer = CreatePathComparer();
-        var logger = Substitute.For<ILogger<RefreshStaleMetadataStage>>();
 
         batchConfig.FileList.Add(CreateScannedFile("C:\\media\\episode-01.mkv", 1));
 
-        var stage = new RefreshStaleMetadataStage(fileScanner, batchConfig, pathComparer, logger);
+        var stage = CreateStage(fileScanner, batchConfig);
 
         // Act
         await stage.ExecuteAsync(new PipelineContext(), progress: null, CancellationToken.None);
@@ -36,8 +34,6 @@ public class RefreshStaleMetadataStageTests
         // Arrange
         var fileScanner = Substitute.For<IFileScanner>();
         var batchConfig = CreateBatchConfiguration();
-        var pathComparer = CreatePathComparer();
-        var logger = Substitute.For<ILogger<RefreshStaleMetadataStage>>();
 
         var staleFile = CreateScannedFile("C:\\media\\episode-01.mkv", 1);
         var freshScan = CreateScannedFile("C:\\media\\episode-01.mkv", 2);
@@ -48,7 +44,7 @@ public class RefreshStaleMetadataStageTests
         fileScanner.ScanAsync(Arg.Any<FileInfo[]>(), Arg.Any<IProgress<(int current, int total)>>())
             .Returns(new[] { freshScan });
 
-        var stage = new RefreshStaleMetadataStage(fileScanner, batchConfig, pathComparer, logger);
+        var stage = CreateStage(fileScanner, batchConfig);
 
         // Act
         await stage.ExecuteAsync(new PipelineContext(), progress: null, CancellationToken.None);
@@ -68,8 +64,6 @@ public class RefreshStaleMetadataStageTests
         // Arrange
         var fileScanner = Substitute.For<IFileScanner>();
         var batchConfig = CreateBatchConfiguration();
-        var pathComparer = CreatePathComparer();
-        var logger = Substitute.For<ILogger<RefreshStaleMetadataStage>>();
 
         var staleFile = CreateScannedFile("C:\\media\\episode-01.mkv", 1);
 
@@ -79,7 +73,7 @@ public class RefreshStaleMetadataStageTests
         fileScanner.ScanAsync(Arg.Any<FileInfo[]>(), Arg.Any<IProgress<(int current, int total)>>())
             .Returns(Array.Empty<ScannedFileInfo>());
 
-        var stage = new RefreshStaleMetadataStage(fileScanner, batchConfig, pathComparer, logger);
+        var stage = CreateStage(fileScanner, batchConfig);
 
         // Act
         await stage.ExecuteAsync(new PipelineContext(), progress: null, CancellationToken.None);
@@ -97,8 +91,6 @@ public class RefreshStaleMetadataStageTests
         // Arrange
         var fileScanner = Substitute.For<IFileScanner>();
         var batchConfig = CreateBatchConfiguration();
-        var pathComparer = CreatePathComparer();
-        var logger = Substitute.For<ILogger<RefreshStaleMetadataStage>>();
 
         var staleFile1 = CreateScannedFile("C:\\media\\episode-01.mkv", 1);
         var staleFile2 = CreateScannedFile("C:\\media\\episode-02.mkv", 1);
@@ -111,7 +103,7 @@ public class RefreshStaleMetadataStageTests
         fileScanner.ScanAsync(Arg.Any<FileInfo[]>(), Arg.Any<IProgress<(int current, int total)>>())
             .Returns(_ => Task.FromException<IEnumerable<ScannedFileInfo>>(new IOException("Scan failed")));
 
-        var stage = new RefreshStaleMetadataStage(fileScanner, batchConfig, pathComparer, logger);
+        var stage = CreateStage(fileScanner, batchConfig);
 
         // Act
         var exception = await Record.ExceptionAsync(() =>
@@ -124,6 +116,71 @@ public class RefreshStaleMetadataStageTests
         Assert.Equal(2, batchConfig.FileList.Count);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_OnlyFileInBatch_KeepsEditsAndTrackSlots()
+    {
+        // Arrange
+        var fileScanner = Substitute.For<IFileScanner>();
+        var batchConfig = CreateBatchConfiguration();
+        var staleFile = CreateScannedFile("C:\\media\\episode-01.mkv", 2);
+        var freshScan = CreateScannedFile("C:\\media\\episode-01.mkv", 2);
+        batchConfig.FileList.Add(staleFile);
+        var stage = CreateStage(fileScanner, batchConfig);
+        CreateInitializer(batchConfig).Initialize(staleFile, TrackType.Audio);
+        batchConfig.Title = "Edited title";
+        batchConfig.MarkTitleUserSet();
+        batchConfig.ShouldModifyTitle = true;
+        batchConfig.AudioTracks[1].Name = "Commentary";
+        batchConfig.AudioTracks[1].MarkUserSet(TrackIntentProperty.Name);
+        batchConfig.AudioTracks[1].ShouldModifyName = true;
+        batchConfig.MarkFileAsStale(staleFile.Id);
+        fileScanner.ScanAsync(Arg.Any<FileInfo[]>(), Arg.Any<IProgress<(int current, int total)>>())
+            .Returns(new[] { freshScan });
+
+        // Act
+        await stage.ExecuteAsync(new PipelineContext(), progress: null, CancellationToken.None);
+
+        // Assert
+        Assert.Same(freshScan, Assert.Single(batchConfig.FileList));
+        Assert.Equal(("Edited title", true, true), (batchConfig.Title, batchConfig.ShouldModifyTitle, batchConfig.IsTitleUserSet));
+        Assert.Equal(2, batchConfig.AudioTracks.Count);
+        Assert.Equal(("Commentary", true, true),
+            (batchConfig.AudioTracks[1].Name, batchConfig.AudioTracks[1].ShouldModifyName, batchConfig.AudioTracks[1].IsNameUserSet));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FileGainedTracks_AddsSlotsAndKeepsFilePosition()
+    {
+        // Arrange
+        var fileScanner = Substitute.For<IFileScanner>();
+        var batchConfig = CreateBatchConfiguration();
+        var staleFile = CreateScannedFile("C:\\media\\episode-01.mkv", 1);
+        var otherFile = CreateScannedFile("C:\\media\\episode-02.mkv", 1);
+        var freshScan = CreateScannedFile("C:\\media\\episode-01.mkv", 2);
+        batchConfig.FileList.AddRange([staleFile, otherFile]);
+        var stage = CreateStage(fileScanner, batchConfig);
+        CreateInitializer(batchConfig).Initialize(staleFile, TrackType.Audio);
+        batchConfig.MarkFileAsStale(staleFile.Id);
+        fileScanner.ScanAsync(Arg.Any<FileInfo[]>(), Arg.Any<IProgress<(int current, int total)>>())
+            .Returns(new[] { freshScan });
+
+        // Act
+        await stage.ExecuteAsync(new PipelineContext(), progress: null, CancellationToken.None);
+
+        // Assert
+        Assert.Equal([freshScan, otherFile], batchConfig.FileList);
+        Assert.Equal(2, batchConfig.AudioTracks.Count);
+    }
+
+    private static RefreshStaleMetadataStage CreateStage(IFileScanner fileScanner, IBatchConfiguration batchConfig) =>
+        new(fileScanner, batchConfig, CreateInitializer(batchConfig), CreatePathComparer(), Substitute.For<ILogger<RefreshStaleMetadataStage>>());
+
+    private static BatchTrackConfigurationInitializer CreateInitializer(IBatchConfiguration batchConfig)
+    {
+        var languageProvider = Substitute.For<ILanguageProvider>();
+        languageProvider.Resolve(Arg.Any<string?>()).Returns(MatroskaLanguageOption.Undetermined);
+        return new BatchTrackConfigurationInitializer(batchConfig, new TrackIntentFactory(languageProvider));
+    }
     private static BatchConfiguration CreateBatchConfiguration()
     {
         var pathComparer = CreatePathComparer();
@@ -140,7 +197,7 @@ public class RefreshStaleMetadataStageTests
 
     private static ScannedFileInfo CreateScannedFile(string path, int audioTrackCount)
     {
-        var builder = new MediaInfoResultBuilder().WithCreatingLibrary();
+        var builder = new MediaInfoResultBuilder().WithCreatingLibrary().AddMatroskaGeneralTrack();
 
         for (var i = 0; i < audioTrackCount; i++)
         {

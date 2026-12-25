@@ -1,3 +1,4 @@
+using MatroskaBatchFlow.Core.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace MatroskaBatchFlow.Core.Services.Pipeline;
@@ -8,11 +9,13 @@ namespace MatroskaBatchFlow.Core.Services.Pipeline;
 /// <remarks>
 /// Stale files are files whose metadata may be outdated (e.g., modified externally since the last scan).
 /// This stage performs a single batch re-scan operation, replaces stale file entries with fresh scans, and clears stale flags.
+/// Each entry keeps its position, and edits are kept because the batch never becomes empty in between.
 /// If a re-scan fails for any file the error is logged and the stale flag is cleared to prevent repeated attempts.
 /// </remarks>
 public sealed partial class RefreshStaleMetadataStage(
     IFileScanner fileScanner,
     IBatchConfiguration batchConfig,
+    IBatchTrackConfigurationInitializer trackConfigInitializer,
     IScannedFileInfoPathComparer pathComparer,
     ILogger<RefreshStaleMetadataStage> logger) : IPipelineStage
 {
@@ -46,11 +49,12 @@ public sealed partial class RefreshStaleMetadataStage(
 
                 if (freshScan != null)
                 {
-                    // TODO: Refreshing the scanned file updates FileList but does not reconcile batch-global TrackIntent state.
-                    // Re-running the structural initializer may be needed when refreshed metadata introduces new track slots, and any follow-up recomputation of derived defaults must avoid clobbering user edits.
-                    batchConfig.FileList.Remove(staleFile);
-                    batchConfig.FileList.Add(freshScan);
+                    // Replace the entry in place. Removing the only file would empty the batch, which clears every edit.
+                    batchConfig.FileList[batchConfig.FileList.IndexOf(staleFile)] = freshScan;
                     batchConfig.ClearStaleFlag(staleFile.Id);
+
+                    // The file may have gained tracks. The import derives the suggested values afterwards.
+                    trackConfigInitializer.Initialize(freshScan, TrackType.Audio, TrackType.Video, TrackType.Text);
 
                     LogFileRescanned(staleFile.Path);
                 }

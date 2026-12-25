@@ -166,6 +166,8 @@ Consistency rules that compare track properties across files use the **rolling r
 6. User can view/edit global configuration
 7. Command generator compares global vs per-file to produce mkvpropedit commands
 
+On a later import, `RefreshStaleMetadataStage` rescans the files that were processed successfully and replaces each `FileList` entry in place. Never remove and re-add an entry: removing the only file empties the batch, which clears every edit. `FileListAdapter` keeps the row position of a replaced file.
+
 ### Extensibility
 - New rules: Implement `IFileProcessingRule` interface
 - Automatic discovery: All rules registered in DI container

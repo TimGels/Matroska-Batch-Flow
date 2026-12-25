@@ -83,9 +83,12 @@ public partial class FileListAdapter : IFileListAdapter, IDisposable
                     if (vm != null)
                         ScannedFileViewModels.Remove(vm);
                 }
+
+                // Keep the position, so the rows stay in the same order as the batch.
+                var position = eventArgs.NewStartingIndex;
                 foreach (ScannedFileInfo file in eventArgs.NewItems!)
                     if (!ScannedFileViewModels.Any(vm => vm.FileInfo == file))
-                        ScannedFileViewModels.Add(new ScannedFileViewModel(file));
+                        ScannedFileViewModels.Insert(position++, new ScannedFileViewModel(file));
                 break;
         }
     }
