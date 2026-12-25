@@ -127,8 +127,6 @@ These prerequisites are required to build the project:
 | **[.NET 10 SDK](https://dotnet.microsoft.com/download)** | Required for building and running the application |
 | **[mkvpropedit](https://mkvtoolnix.download/)** | Already included in WinAppSDK builds |
 
-[`global.json`](global.json) keeps local builds and CI on the .NET 10 SDK, even when newer major versions are installed.
-
 | Recommended | Notes |
 | ------------- | ------- |
 | **[Visual Studio 2026 version 18.0 or later](https://visualstudio.microsoft.com/)** | Minimum version for .NET 10 development in Visual Studio |
