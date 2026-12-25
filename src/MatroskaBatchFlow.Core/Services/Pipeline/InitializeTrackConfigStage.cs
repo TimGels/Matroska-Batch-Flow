@@ -48,12 +48,12 @@ public sealed class InitializeTrackConfigStage(
             await Task.Yield();
         }
 
-        var lastSupportedFile = batchConfig.FileList.LastOrDefault(file => file.IsSupported);
+        // Each rule reads every file in the batch, so one run covers the whole import. Only the batch title comes from
+        // the file passed here. An import without supported files leaves the suggested values as they are.
+        var lastSupportedFile = scannedFiles.LastOrDefault(file => file.IsSupported);
         if (lastSupportedFile is null)
             return;
 
-        // Each rule reads every file in the batch, so one run covers the whole import. Only the batch title comes from
-        // the file passed here.
         fileProcessingRuleEngine.Apply(lastSupportedFile, batchConfig);
     }
 }
