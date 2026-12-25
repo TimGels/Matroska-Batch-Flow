@@ -52,6 +52,7 @@ public class BatchOperationOrchestratorTests
         _refreshStaleMetadataStage = new RefreshStaleMetadataStage(
             Substitute.For<IFileScanner>(),
             Substitute.For<IBatchConfiguration>(),
+            Substitute.For<IBatchTrackConfigurationInitializer>(),
             Substitute.For<IScannedFileInfoPathComparer>(),
             Substitute.For<ILogger<RefreshStaleMetadataStage>>());
 
@@ -186,7 +187,7 @@ public class BatchOperationOrchestratorTests
                 CreateFindFilesInFoldersStage(platformService),
                 new FilterDuplicateFilesStage(batchConfig, platformService, Substitute.For<ILogger<FilterDuplicateFilesStage>>()),
                 new ScanFilesStage(fileScanner, Substitute.For<ILogger<ScanFilesStage>>()),
-                new RefreshStaleMetadataStage(fileScanner, batchConfig, pathComparer, Substitute.For<ILogger<RefreshStaleMetadataStage>>()),
+                new RefreshStaleMetadataStage(fileScanner, batchConfig, Substitute.For<IBatchTrackConfigurationInitializer>(), pathComparer, Substitute.For<ILogger<RefreshStaleMetadataStage>>()),
                 new InitializeTrackConfigStage(
                     new BatchTrackConfigurationInitializer(batchConfig, new TrackIntentFactory(languageProvider)),
                     new FileProcessingEngine([new TrackDefaultRule()]),
