@@ -26,7 +26,6 @@ public class VideoTrackNamingRule : IFileProcessingRule
                 .Where(tracks => i < tracks.Count)
                 .Select(tracks => tracks[i].Title ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Distinct()
                 .ToList();
 
             if (names.Count == 1)
