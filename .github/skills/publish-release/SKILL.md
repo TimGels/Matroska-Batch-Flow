@@ -36,11 +36,11 @@ Build from a clean checkout of the merged `main` commit, for example a temporary
 $builtSha = git rev-parse HEAD
 .\Publish-Application.ps1 -BuildType Installer    # artifacts\installer\MatroskaBatchFlow-<version>-Windows-x64-Setup.exe
 .\Publish-Application.ps1 -BuildType Standalone   # artifacts\standalone\MatroskaBatchFlow-<version>-Windows-x64-Standalone.zip
-.\Publish-Application.ps1 -BuildType Store        # ...\bin\x64\Release\net10.0-windows10.0.19041\win-x64\AppPackages\*\MatroskaBatchFlow.Uno_<version>.0_x64.msix
+.\Publish-Application.ps1 -BuildType Store        # ...\bin\x64\Release\net10.0-windows10.0.19041\win-x64\AppPackages\*\MatroskaBatchFlow.Uno_<version>.*_x64.msix
 ```
 
 - Check the standalone build starts and reports the new version. Don't run the installer over the user's own installation without asking.
-- The Store `.msix` is unsigned on purpose. Partner Center signs it.
+- Use the `.msix` from this Store build. The package revision can increment between builds. The package is unsigned on purpose. Partner Center signs it.
 
 ## 4. Publish the GitHub release
 
