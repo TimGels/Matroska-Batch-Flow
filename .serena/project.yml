@@ -28,8 +28,14 @@ read_only: false
 # Find the list of tools here: https://oraios.github.io/serena/01-about/035_tools.html
 excluded_tools: []
 
-# initial prompt for the project. It will always be given to the LLM upon activating the project
-# (contrary to the memories, which are loaded on demand).
+# initial prompt for the project, which will be provided to the LLM as part of the initial instructions
+# or upon activating the project.
+# The prompt can embed project memories using the `{{ embed_memory("memory_name") }}` syntax.
+# Example:
+#   initial_prompt: |
+#     You are working on GitHub project myorg/myrepo.
+#     {{ embed_memory("project_overview") }}
+#     {{ embed_memory("project_guidelines") }}
 initial_prompt: ""
 # the name by which the project can be referenced within Serena/when chatting with the LLM.
 project_name: "Matroska Batch Flow"
@@ -195,3 +201,16 @@ activation_command:
 # maximum time in seconds to wait for activation_command to complete before killing it (default 180s).
 # must be a positive number.
 activation_command_timeout: 180.0
+
+# strategy for synchronizing file-system changes made outside Serena with language servers.
+# Possible values:
+#  * unset: use the global setting or, if that is also unset, the recommended strategy (currently "full").
+#  * full: walk all project source files before symbolic operations and notify language servers of changes.
+#  * none: do not scan for file changes made outside Serena. Only use this for a checkout whose files
+#      are never changed or changed only through Serena; otherwise language-server results may become stale
+#      after editor, agent, git, shell or build operations.
+ls_file_system_sync_strategy:
+
+# number of minutes a language server can be idle before it is stopped to free memory.
+# Leave empty to inherit the global setting or set to 0 to disable idle shutdown for this project.
+ls_idle_shutdown_minutes:
