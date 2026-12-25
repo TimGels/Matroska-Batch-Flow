@@ -121,6 +121,15 @@ public static partial class AppEnvironmentHelper
         return new NuGetVersion(applicationVersion.Major, applicationVersion.Minor, Math.Max(applicationVersion.Build, 0));
     }
 
+    /// <summary>
+    /// Gets the application version shown to users, without build metadata such as the commit hash.
+    /// </summary>
+    /// <returns>The version with its prerelease label, for example <c>0.17.0-beta.1</c>.</returns>
+    internal static string GetDisplayVersion() => GetSemanticApplicationVersion().ToNormalizedString();
+
+    internal static string GetDisplayVersion(string? informationalVersion, Version? fallback) =>
+        GetSemanticApplicationVersion(informationalVersion, fallback).ToNormalizedString();
+
     private static bool DetectIsPackagedApp()
     {
 #if WINDOWS10_0_19041_0_OR_GREATER

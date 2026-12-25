@@ -17,6 +17,15 @@ public sealed class AppEnvironmentHelperTests
     }
 
     [Theory]
+    [InlineData("0.16.0+de569219bea583f79f1ea36c8ff28ba75a55c5c8", "0.16.0")]
+    [InlineData("1.2.3-beta.1+build", "1.2.3-beta.1")]
+    [InlineData(null, "2.0.0")]
+    public void GetDisplayVersion_OmitsBuildMetadata(string? informationalVersion, string expected)
+    {
+        Assert.Equal(expected, AppEnvironmentHelper.GetDisplayVersion(informationalVersion, new Version(2, 0, 0, 0)));
+    }
+
+    [Theory]
     [InlineData("""{"distribution":"direct","installation":"standalone"}""", "standalone")]
     [InlineData("""{"distribution":"direct","installation":"\uD800"}""", null)]
     [InlineData("""{"distribution":"\uDC00","installation":"installer"}""", null)]
