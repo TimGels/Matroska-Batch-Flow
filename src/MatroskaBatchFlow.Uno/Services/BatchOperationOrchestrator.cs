@@ -16,6 +16,7 @@ namespace MatroskaBatchFlow.Uno.Services;
 /// <param name="initTrackConfigStage">Stage: initializes track configurations and applies processing rules.</param>
 /// <param name="addFilesStage">Stage: adds scanned files to the batch.</param>
 /// <param name="removeFilesStage">Stage: removes files from the batch.</param>
+/// <param name="refreshTrackDefaultsStage">Stage: updates the suggested values after files are removed.</param>
 /// <param name="validateStage">Stage: triggers revalidation.</param>
 /// <param name="logger">The logger for recording orchestration operations.</param>
 public sealed partial class BatchOperationOrchestrator(
@@ -27,6 +28,7 @@ public sealed partial class BatchOperationOrchestrator(
     InitializeTrackConfigStage initTrackConfigStage,
     AddFilesToBatchStage addFilesStage,
     RemoveFilesFromBatchStage removeFilesStage,
+    RefreshTrackDefaultsStage refreshTrackDefaultsStage,
     ValidateStage validateStage,
     ILogger<BatchOperationOrchestrator> logger) : IBatchOperationOrchestrator
 {
@@ -79,6 +81,7 @@ public sealed partial class BatchOperationOrchestrator(
         await runner.RunAsync(
         [
             removeFilesStage,
+            refreshTrackDefaultsStage,
             validateStage
         ], context);
     }

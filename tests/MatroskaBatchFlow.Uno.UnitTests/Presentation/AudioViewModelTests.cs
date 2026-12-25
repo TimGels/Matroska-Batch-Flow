@@ -111,6 +111,33 @@ public class AudioViewModelTests
         Assert.True(intent.IsNameUserSet);
     }
 
+    [Fact]
+    public void ResetProperty_Name_KeepsBatchTitleOfLastFile()
+    {
+        var config = new BatchConfiguration(
+            Substitute.For<IScannedFileInfoPathComparer>(),
+            Substitute.For<ILogger<BatchConfiguration>>()) { Title = "Last movie" };
+        config.FileList.Add(CreateTitledFile("first.mkv", "First movie"));
+        var lastFile = CreateTitledFile("last.mkv", "Last movie");
+        config.FileList.Add(lastFile);
+        config.AudioTracks.Add(new TrackIntent(lastFile.GetTracks(TrackType.Audio)[0]) { Type = TrackType.Audio, Index = 0 });
+        var engine = new FileProcessingEngine([new AudioTrackNamingRule(), new FileTitleNamingRule()]);
+        var viewModel = new AudioViewModel(_logger, _languageProvider, config, engine, _uiPreferences);
+        viewModel.TrackName = "Edited";
+
+        viewModel.ResetPropertyCommand.Execute(TrackIntentProperty.Name);
+
+        Assert.Equal("Last movie", config.Title);
+
+        static ScannedFileInfo CreateTitledFile(string path, string title) => new(
+            new MediaInfoResultBuilder()
+                .WithCreatingLibrary()
+                .AddTrack(new TrackInfoBuilder().WithType(TrackType.General).WithFormat("Matroska").WithTitle(title).Build())
+                .AddTrackOfType(TrackType.Audio, 0)
+                .Build(),
+            path);
+    }
+
     private static ScannedFileInfo CreateAudioFile(string path, string title, bool supported)
     {
         var builder = new MediaInfoResultBuilder().WithCreatingLibrary();

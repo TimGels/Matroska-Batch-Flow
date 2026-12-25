@@ -3,7 +3,7 @@
 > **Audience**: These instructions are for AI coding assistants, not for human developers.  
 > **Human developers**: See [README.md](../README.md) for setup and contribution guidelines.
 
-> **Last Updated**: 2026-12-23
+> **Last Updated**: 2026-12-25
 > **Next Review**: When architecture changes, new patterns are introduced, or build commands change
 > 
 > **Maintenance**: When making significant code changes, update this file and Serena memories to keep them in sync with the codebase.
@@ -290,6 +290,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 2. Use `_suppressBatchConfigUpdate` flag when bulk-updating properties to prevent excessive batch config updates
 3. Track collections are `ObservableCollection<TrackIntent>` for change notifications
 4. `TrackIntent` stores direct values (`Name`, `Language`, `Default`, `Forced`, `Enabled`) plus `ShouldModify*` flags
+5. Suggested values (`Is*UserSet` is false) follow the file list. The rules derive them again after an import and, through `RefreshTrackDefaultsStage`, after a removal. When the file list changes, `BatchConfiguration` marks every value whose change is switched on as user-set, because a value can only be edited while its change is on. Reset clears that mark and derives the value again
 
 ### Debugging Batch Processing
 1. Check `BatchExecutionReport` in `IBatchReportStore` for detailed results

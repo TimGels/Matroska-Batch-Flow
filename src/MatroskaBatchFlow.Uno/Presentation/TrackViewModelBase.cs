@@ -444,8 +444,9 @@ public abstract partial class TrackViewModelBase : ObservableObject, INavigation
         if (SelectedTrack is null)
             return;
 
-        // The engine skips unsupported files, so only a supported file can re-seed the cleared property.
-        var referenceFile = _batchConfiguration.FileList.FirstOrDefault(file => file.IsSupported);
+        // The engine skips unsupported files, so only a supported file can re-seed the cleared property. Use the last one,
+        // like imports and removals, because the rules also take the batch title from this file.
+        var referenceFile = _batchConfiguration.FileList.LastOrDefault(file => file.IsSupported);
         if (referenceFile is null)
             return;
 

@@ -51,6 +51,8 @@ public partial class BatchConfiguration : IBatchConfiguration
 
         FileList.CollectionChanged += (sender, e) =>
         {
+            KeepValuesOfEnabledChanges();
+
             // We only care about removals, resets, and replacements for the purpose of clearing state.
             if (e.Action is not NotifyCollectionChangedAction.Remove
             and not NotifyCollectionChangedAction.Reset and not NotifyCollectionChangedAction.Replace)
@@ -336,6 +338,25 @@ public partial class BatchConfiguration : IBatchConfiguration
         AudioTracks.Clear();
         VideoTracks.Clear();
         SubtitleTracks.Clear();
+    }
+
+    /// <summary>
+    /// Marks every value whose change is switched on as user-set, so a different file list cannot replace the value that will be written.
+    /// </summary>
+    /// <remarks>
+    /// A value can only be edited while its change is switched on, so leaving a suggested value as it is also means choosing it.
+    /// </remarks>
+    private void KeepValuesOfEnabledChanges()
+    {
+        if (ShouldModifyTitle)
+        {
+            MarkTitleUserSet();
+        }
+
+        foreach (var track in AudioTracks.Concat(VideoTracks).Concat(SubtitleTracks))
+        {
+            track.MarkEnabledChangesUserSet();
+        }
     }
 
     /// <summary>

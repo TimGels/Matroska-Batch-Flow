@@ -51,6 +51,26 @@ public class TrackIntentUserSetFlagsTests
         Assert.Empty(raised);
     }
 
+    [Theory]
+    [InlineData(TrackIntentProperty.Name)]
+    [InlineData(TrackIntentProperty.Language)]
+    [InlineData(TrackIntentProperty.Default)]
+    [InlineData(TrackIntentProperty.Forced)]
+    [InlineData(TrackIntentProperty.Enabled)]
+    public void MarkEnabledChangesUserSet_MarksOnlyPropertyWhoseChangeIsOn(TrackIntentProperty property)
+    {
+        var intent = CreateIntent();
+        intent.ShouldModifyName = property is TrackIntentProperty.Name;
+        intent.ShouldModifyLanguage = property is TrackIntentProperty.Language;
+        intent.ShouldModifyDefaultFlag = property is TrackIntentProperty.Default;
+        intent.ShouldModifyForcedFlag = property is TrackIntentProperty.Forced;
+        intent.ShouldModifyEnabledFlag = property is TrackIntentProperty.Enabled;
+
+        intent.MarkEnabledChangesUserSet();
+
+        Assert.All(Enum.GetValues<TrackIntentProperty>(), candidate => Assert.Equal(candidate == property, GetFlag(intent, candidate)));
+    }
+
     [Fact]
     public void ResetUserSet_WithProperty_ClearsOnlyThatFlag()
     {
