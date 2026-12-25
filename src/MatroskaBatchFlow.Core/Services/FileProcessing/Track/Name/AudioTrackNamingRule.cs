@@ -29,7 +29,7 @@ public class AudioTrackNamingRule : IFileProcessingRule
                 continue;
 
             // Gather all track names for this index across files to determine a common name.
-            var names = GetDistinctAudioTrackNames(batchConfig.FileList.Where(file => file.IsSupported), i);
+            var names = GetAudioTrackNames(batchConfig.FileList.Where(file => file.IsSupported), i);
 
             if (names.Count == 1)
             {
@@ -37,7 +37,7 @@ public class AudioTrackNamingRule : IFileProcessingRule
             }
             else if (names.Count > 0)
             {
-                // If multiple distinct names exist, attempt to find the most common one to use as a default.
+                // If multiple names exist, attempt to find the most common one to use as a default.
                 var mostCommonName = names
                     .GroupBy(n => n)
                     .OrderByDescending(g => g.Count())
@@ -54,14 +54,13 @@ public class AudioTrackNamingRule : IFileProcessingRule
     }
 
     /// <summary>
-    /// Retrieves a list of unique audio track names from a collection of scanned files based on the specified track
-    /// index.
+    /// Retrieves the audio track names from a collection of scanned files based on the specified track index. Names
+    /// are in file order and include duplicates.
     /// </summary>
     /// <param name="files">A collection of <see cref="ScannedFileInfo"/> objects representing the files to analyze for audio track names.</param>
     /// <param name="trackIndex">The zero-based index of the audio track to retrieve from each file's audio tracks.</param>
-    /// <returns>A list of distinct audio track names corresponding to the specified track index from the provided files. The
-    /// list may be empty if no valid audio tracks are found.</returns>
-    private static List<string> GetDistinctAudioTrackNames(IEnumerable<ScannedFileInfo> files, int trackIndex)
+    /// <returns>A list with one name for each file that has a named audio track at the specified index. The list may be empty.</returns>
+    private static List<string> GetAudioTrackNames(IEnumerable<ScannedFileInfo> files, int trackIndex)
     {
         var names = new List<string>();
 
@@ -81,7 +80,7 @@ public class AudioTrackNamingRule : IFileProcessingRule
             }
         }
 
-        // Multiple files may share the same title; callers only need unique candidates.
-        return names.Distinct().ToList();
+        // Multiple files may share the same title; keep duplicates so callers can count how common each name is.
+        return names;
     }
 }
