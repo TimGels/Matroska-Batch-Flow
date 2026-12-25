@@ -46,8 +46,10 @@ public class InitializeTrackConfigStageTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_NoSupportedFiles_DoesNotRunRules()
+    public async Task ExecuteAsync_ImportWithoutSupportedFiles_DoesNotRunRules()
     {
+        _batchConfig.FileList.Add(CreateScannedFile("existing.mkv", audioTrackCount: 1));
+
         await ImportAsync(CreateScannedFile("clip.mp4", audioTrackCount: 1));
 
         _engine.DidNotReceiveWithAnyArgs().Apply(default!, default!);
