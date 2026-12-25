@@ -78,6 +78,8 @@ dotnet test --filter "FullyQualifiedName~BatchConfigurationTests"
 
 Store upload builds select `Package.Store.appxmanifest` when `UapAppxPackageBuildMode=StoreUpload`; other package builds continue using `Package.appxmanifest` and its self-signed publisher. Keep both manifest versions aligned with `PackageVersion` and `AssemblyVersion` when bumping releases.
 
+To publish a new version end to end (version bump, release files, GitHub release, website version PR, Microsoft Store), follow the [release skill](skills/release/SKILL.md).
+
 Update and Reinstall are based on the unpackaged installer's per-user registration; older installers with the version guard must refuse downgrades even when run silently. `New-WindowsReleaseAsset` writes `Installation.json` next to the executable in the private staging folder for installer and standalone packages. This advisory marker is not an installation record.
 
 ## Architecture Overview
