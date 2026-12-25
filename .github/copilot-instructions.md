@@ -19,6 +19,8 @@ dotnet run --project src/MatroskaBatchFlow.Uno/MatroskaBatchFlow.Uno.csproj -f n
 ```
 
 ### Building
+CI and local builds use the .NET 10 SDK selected by `global.json`. Install a .NET 10 SDK even if a newer major version is already installed.
+
 ```powershell
 # Build the WinAppSDK target (Recommended)
 dotnet build src/MatroskaBatchFlow.Uno/MatroskaBatchFlow.Uno.csproj -f net10.0-windows10.0.19041
