@@ -47,7 +47,8 @@ public partial class App
     private static void LogStartupInfo(ILogger logger)
     {
         LogApplicationStarted(logger);
-        LogStartupVersion(logger, AppEnvironmentHelper.GetApplicationVersion().ToString(3));
+        // Includes build metadata such as the commit hash, which the UI hides.
+        LogStartupVersion(logger, AppEnvironmentHelper.GetSemanticApplicationVersion().ToFullString());
         LogStartupPlatform(logger, GetPlatformType());
         LogStartupOS(logger, RuntimeInformation.OSDescription);
         LogStartupRuntime(logger, RuntimeInformation.FrameworkDescription);
