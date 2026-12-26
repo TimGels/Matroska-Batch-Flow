@@ -38,7 +38,6 @@
       https://aka.platform.uno/singleproject-features
     -->
         <UnoFeatures>
-            Lottie;
             MediaElement;
             Hosting;
             Toolkit;
@@ -50,7 +49,6 @@
             Serialization;
             Localization;
             ThemeService;
-            SkiaRenderer;
         </UnoFeatures>
         <Platforms>AnyCPU;x64</Platforms>
         <PackageCertificateKeyFile>MatroskaBatchFlow.Uno_TemporaryKey.pfx</PackageCertificateKeyFile>
@@ -70,9 +68,23 @@
         <AppxBundle>Never</AppxBundle>
         <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     </PropertyGroup>
-    <ItemGroup>
+    <!-- Only the test projects use the platform-less target, and it has no ICU native libraries to load. -->
+    <PropertyGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == ''">
+        <SkipIcuDataInitializerGenerator>true</SkipIcuDataInitializerGenerator>
+    </PropertyGroup>
+    <!-- Keep this conditional: the generator also skips when the value is empty, which leaves the desktop window blank. -->
+    <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == ''">
+        <CompilerVisibleProperty Include="SkipIcuDataInitializerGenerator" />
+    </ItemGroup>
+    <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'windows'">
         <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" />
         <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" />
+    </ItemGroup>
+    <ItemGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' != 'windows'">
+        <PackageReference Include="CommunityToolkit.Uno.Controls.Primitives" />
+        <PackageReference Include="CommunityToolkit.Uno.Controls.SettingsControls" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
         <PackageReference Include="Microsoft.Extensions.Options" />
         <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" />

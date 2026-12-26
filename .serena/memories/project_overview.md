@@ -21,8 +21,8 @@
 
 ## Main Technologies
 - **.NET 10.0** (net10.0, net10.0-windows10.0.19041, net10.0-desktop)
-- **Uno Platform SDK 6.5.0** (preview/dev version)
+- **Uno Platform 7** (`Uno.Sdk` version in `global.json`)
 - **WinUI 3** for the user interface
 - **MediaInfo** library for media file analysis
 - **MKVToolNix's mkvpropedit** for editing Matroska containers
-- **Uno Features**: Lottie, MediaElement, Hosting, Toolkit, Logging (Serilog), Mvvm, Configuration, Serialization, Localization, ThemeService, SkiaRenderer
+- **Uno Features**: MediaElement, Hosting, Toolkit, Logging (Serilog), Mvvm, Configuration, Serialization, Localization, ThemeService

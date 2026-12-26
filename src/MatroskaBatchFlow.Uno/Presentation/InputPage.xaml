@@ -9,9 +9,9 @@
     xmlns:utu="using:Uno.Toolkit.UI"
     xmlns:Actions="using:MatroskaBatchFlow.Uno.Behavior"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:skia="http://uno.ui/skia"
+    xmlns:not_win="http://uno.ui/not_win"
     xmlns:win="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    mc:Ignorable="d skia"
+    mc:Ignorable="d not_win"
     NavigationCacheMode="Required">
 
     <Page.Resources>
@@ -34,7 +34,7 @@
         <StackPanel Grid.Column="1"
                     Grid.Row="0"
                     HorizontalAlignment="Stretch"
-                    skia:Background="{ThemeResource ControlStrokeColorDefaultBrush}"
+                    not_win:Background="{ThemeResource ControlStrokeColorDefaultBrush}"
                     win:Background="{ThemeResource LayerOnMicaBaseAltFillColorSecondary}"
                     Margin="0,-16,0,12"
                     CornerRadius="{ThemeResource ControlCornerRadius}">
@@ -107,7 +107,7 @@
         </StackPanel>
 
         <Grid Grid.Column="1" Grid.Row="1"
-              skia:Background="{ThemeResource ControlStrokeColorDefaultBrush}"
+              not_win:Background="{ThemeResource ControlStrokeColorDefaultBrush}"
               win:Background="{ThemeResource LayerOnMicaBaseAltFillColorSecondary}"
               CornerRadius="{ThemeResource ControlCornerRadius}">
             <Grid.RowDefinitions>
