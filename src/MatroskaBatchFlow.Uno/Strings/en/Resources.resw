@@ -255,6 +255,18 @@
     <value>Cancel</value>
     <comment>Keeps the previous limit and all saved results.</comment>
   </data>
+  <data name="GeneralTitleToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Modify title</value><comment>Accessible name of the switch next to "Title:".</comment></data>
+  <data name="GeneralTitleBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Title</value><comment>Accessible name of the text box next to "Title:".</comment></data>
+  <data name="TrackDefaultFlagToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Modify default flag</value><comment>Accessible name of the switch next to "Default:".</comment></data>
+  <data name="TrackDefaultFlagYes.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Default flag: Yes</value><comment>Accessible name of the "Yes" option next to "Default:".</comment></data>
+  <data name="TrackDefaultFlagNo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Default flag: No</value><comment>Accessible name of the "No" option next to "Default:".</comment></data>
+  <data name="TrackForcedFlagToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Modify forced flag</value><comment>Accessible name of the switch next to "Forced:".</comment></data>
+  <data name="TrackForcedFlagYes.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Forced flag: Yes</value><comment>Accessible name of the "Yes" option next to "Forced:".</comment></data>
+  <data name="TrackForcedFlagNo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Forced flag: No</value><comment>Accessible name of the "No" option next to "Forced:".</comment></data>
+  <data name="TrackNameToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Modify track name</value><comment>Accessible name of the switch next to "Name:".</comment></data>
+  <data name="TrackNameBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Track name</value><comment>Accessible name of the text box next to "Name:".</comment></data>
+  <data name="TrackLanguageToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Modify language</value><comment>Accessible name of the switch next to "Language:".</comment></data>
+  <data name="TrackLanguageSelector.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve"><value>Language</value><comment>Accessible name of the list next to "Language:".</comment></data>
   <data name="SettingsPageTitle.Text" xml:space="preserve"><value>Settings</value></data>
   <data name="SettingsMkvpropeditSection.Text" xml:space="preserve"><value>mkvpropedit</value></data>
   <data name="SettingsExecutableSelection.Header" xml:space="preserve"><value>Executable selection</value></data>

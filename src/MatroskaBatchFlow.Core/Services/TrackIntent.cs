@@ -373,6 +373,15 @@ public sealed class TrackIntent(TrackInfo trackInfo) : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Returns the track's label as shown in the track dropdowns, for example "Track 1".
+    /// </summary>
+    /// <remarks>
+    /// Screen readers use this text for the dropdown entries, so keep it the same as the visible label.
+    /// </remarks>
+    /// <returns>The label with the one-based position of this track within its type.</returns>
+    public override string ToString() => $"Track {Index + 1}";
+
     private void OnPropertyChanged(string propertyName)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
