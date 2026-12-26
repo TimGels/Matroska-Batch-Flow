@@ -68,6 +68,10 @@
         <AppxBundle>Never</AppxBundle>
         <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     </PropertyGroup>
+    <!-- Uno 7 bundles the Windows App SDK only in unpackaged builds. Bundle it in all of them, so debug builds also start without installing the MSIX. -->
+    <PropertyGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == 'windows'">
+        <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    </PropertyGroup>
     <!-- Only the test projects use the platform-less target, and it has no ICU native libraries to load. -->
     <PropertyGroup Condition="'$([MSBuild]::GetTargetPlatformIdentifier($(TargetFramework)))' == ''">
         <SkipIcuDataInitializerGenerator>true</SkipIcuDataInitializerGenerator>
