@@ -53,6 +53,8 @@
                         <Setter Target="CompactSelectorHost.Visibility" Value="Collapsed" />
                         <Setter Target="FixedHeader.Visibility" Value="Visible" />
                         <Setter Target="InlineHeader.Visibility" Value="Collapsed" />
+                        <Setter Target="DetailsScroll.Margin" Value="0,0,-36,-36" />
+                        <Setter Target="DetailsContent.Padding" Value="0,0,36,36" />
                     </VisualState.Setters>
                 </VisualState>
             </VisualStateGroup>
@@ -71,7 +73,7 @@
                           Content="{x:Bind ViewModel}" ContentTemplate="{StaticResource ChecksHeader}" />
 
         <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.FileChecks.HasFindings, Mode=OneWay}">
-            <ListView x:Name="ChecksList" Width="320" Margin="0,0,28,0" Visibility="Collapsed"
+            <ListView x:Name="ChecksList" Width="320" Margin="0,0,28,-36" Padding="0,0,0,36" Visibility="Collapsed"
                       ItemsSource="{Binding Source={StaticResource ChecksByCategory}}"
                       SelectedItem="{x:Bind ViewModel.SelectedCheck, Mode=TwoWay}"
                       SelectionChanged="OnCheckSelectionChanged"
@@ -117,11 +119,13 @@
 
         </Grid>
 
-        <ScrollViewer x:Name="DetailsScroll" Grid.Row="1" Grid.Column="1"
+        <!--Cancels the frame padding set in MainPage so the scroll bar sits at the window edge, then restores it inside the scroll area.
+            The Wide visual state keeps the top and left edges next to the fixed header and the list-->
+        <ScrollViewer x:Name="DetailsScroll" Grid.Row="1" Grid.Column="1" Margin="-36"
                       VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled" IsTabStop="True"
                       AutomationProperties.Name="{x:Bind local:UiText.Get('ChecksDetailsName')}">
-            <StackPanel Spacing="16" Padding="0,0,8,4">
+            <StackPanel x:Name="DetailsContent" Spacing="16" Padding="36">
                 <ContentPresenter x:Name="InlineHeader" HorizontalContentAlignment="Stretch"
                                   Content="{x:Bind ViewModel}" ContentTemplate="{StaticResource ChecksHeader}" />
                 <StackPanel Spacing="12" MaxWidth="560" HorizontalAlignment="Center"

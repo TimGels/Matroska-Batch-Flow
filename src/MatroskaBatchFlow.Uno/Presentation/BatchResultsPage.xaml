@@ -9,8 +9,9 @@
     NavigationCacheMode="Enabled"
     x:Name="PageRoot">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Spacing="20" Padding="0,0,8,8">
+    <!--Cancels the frame padding set in MainPage so the scroll bar sits at the window edge, then restores it inside the scroll area-->
+    <ScrollViewer Margin="-36" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="20" Padding="36">
             <TextBlock x:Uid="ResultsPageTitle" FontSize="28" FontWeight="SemiBold" />
 
             <StackPanel Spacing="4" HorizontalAlignment="Left" MaxWidth="400"
