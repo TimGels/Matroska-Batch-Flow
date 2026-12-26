@@ -5,11 +5,13 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
       xmlns:utu="using:Uno.Toolkit.UI"
-      mc:Ignorable="d"
+      xmlns:not_win="http://uno.ui/not_win"
+      mc:Ignorable="d not_win"
       d:DesignHeight="300"
       d:DesignWidth="400">
 
-    <Border>
+    <!-- Without a background, Uno's Vulkan renderer shows black between the splash screen and the main page. -->
+    <Border not_win:Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
         <utu:ExtendedSplashScreen x:Name="Splash"
                 HorizontalAlignment="Stretch"
                 VerticalAlignment="Stretch"
