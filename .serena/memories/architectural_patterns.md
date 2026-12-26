@@ -164,7 +164,7 @@ Consistency rules that compare track properties across files use the **rolling r
 4. The same stage then runs `FileProcessingEngine` once for the whole batch. Every `IFileProcessingRule` reads all supported files, so running the rules for each file only repeats the work (O(N²)). The batch title comes from the file passed to `Apply`: the last supported file of the import
 5. Global UI collections populated with smart defaults
 6. User can view/edit global configuration
-7. Command generator compares global vs per-file to produce mkvpropedit commands
+7. Command generator compares global vs per-file to produce mkvpropedit commands. `MkvPropeditExecutor` passes each command as a single string, so the builders put all text through `CommandLineArgument.Quote` instead of adding quotes by hand
 
 On a later import, `RefreshStaleMetadataStage` rescans the files that were processed successfully and replaces each `FileList` entry in place. Never remove and re-add an entry: removing the only file empties the batch, which clears every edit. `FileListAdapter` keeps the row position of a replaced file.
 

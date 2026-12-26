@@ -97,6 +97,60 @@ public class MkvPropeditArgumentsGeneratorTests
         Assert.Contains("flag-default=1", commands[0], StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("""The "Best" Movie""", """The \"Best\" Movie""")]
+    [InlineData("""Commentary\""", """Commentary\\""")]
+    [InlineData("""Odd \" mix""", """Odd \\\" mix""")]
+    [InlineData("""C:\Films""", """C:\Films""")]
+    public void BuildBatchArguments_WhenTextHasQuotesOrBackslashes_EscapesTitleAndTrackName(string text, string escaped)
+    {
+        // Arrange
+        var batchConfig = CreateBatchConfiguration();
+
+        var file = CreateScannedFile(
+            "C:\\media\\movie.mkv",
+            new TrackInfoBuilder().WithType(TrackType.Audio).WithStreamKindID(0).Build());
+
+        AddAndInitializeTracks(batchConfig, file);
+
+        batchConfig.ShouldModifyTitle = true;
+        batchConfig.Title = text;
+        batchConfig.AudioTracks[0].ShouldModifyName = true;
+        batchConfig.AudioTracks[0].Name = text;
+        batchConfig.AudioTracks[0].ShouldModifyDefaultFlag = true;
+        batchConfig.AudioTracks[0].Default = true;
+
+        var sut = new MkvPropeditArgumentsGenerator(Substitute.For<ILogger<MkvPropeditArgumentsGenerator>>());
+
+        // Act
+        var commands = sut.BuildBatchArguments(batchConfig);
+
+        // Assert
+        Assert.Equal(
+            [$"\"C:\\media\\movie.mkv\" --edit info --set title=\"{escaped}\" --edit track:a1 --set name=\"{escaped}\" --set flag-default=1"],
+            commands);
+    }
+
+    [Fact]
+    public void BuildBatchArguments_WhenPathHasQuotes_EscapesPath()
+    {
+        // Arrange
+        var batchConfig = CreateBatchConfiguration();
+
+        // Linux and macOS allow quotes in file names.
+        AddAndInitializeTracks(batchConfig, CreateScannedFile("""/media/The "Best" Movie.mkv"""));
+        batchConfig.ShouldModifyTitle = true;
+        batchConfig.Title = "Title";
+
+        var sut = new MkvPropeditArgumentsGenerator(Substitute.For<ILogger<MkvPropeditArgumentsGenerator>>());
+
+        // Act
+        var commands = sut.BuildBatchArguments(batchConfig);
+
+        // Assert
+        Assert.Equal(["\"/media/The \\\"Best\\\" Movie.mkv\" --edit info --set title=\"Title\""], commands);
+    }
+
     private static BatchConfiguration CreateBatchConfiguration()
     {
         var platformService = Substitute.For<IPlatformService>();

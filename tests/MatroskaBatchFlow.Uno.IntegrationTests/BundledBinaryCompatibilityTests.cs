@@ -113,9 +113,10 @@ public class BundledMkvPropeditCompatibilityTests
             var initialAudio = BundledMediaInfoCompatibilityTests.TrackMetadataFor(initialScan, TrackType.Audio);
             var initialSubtitles = BundledMediaInfoCompatibilityTests.TrackMetadataFor(initialScan, TrackType.Text);
 
-            const string expectedTitle = "CI compatibility title Ω";
+            // The quotes and the trailing backslash also check that text reaches mkvpropedit unchanged.
+            const string expectedTitle = "CI \"compatibility title\" Ω";
             const string expectedVideoName = "CI video track";
-            const string expectedAudioName = "CI second audio";
+            const string expectedAudioName = "CI second audio\\";
             const string expectedSubtitleName = "CI second subtitle";
             var arguments = new MkvPropeditArgumentsBuilder()
                 .SetInputFile(mediaPath)

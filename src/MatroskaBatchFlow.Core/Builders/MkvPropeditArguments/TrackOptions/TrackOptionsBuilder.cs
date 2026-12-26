@@ -1,4 +1,5 @@
 using MatroskaBatchFlow.Core.Enums;
+using MatroskaBatchFlow.Core.Utilities;
 
 namespace MatroskaBatchFlow.Core.Builders.MkvPropeditArguments.TrackOptions;
 internal class TrackOptionsBuilder : ITrackOptionsBuilder
@@ -143,10 +144,10 @@ internal class TrackOptionsBuilder : ITrackOptionsBuilder
         }
 
         if (trackOptions.Language is not null)
-            AddSet("language", $"\"{trackOptions.Language}\"");
+            AddSet("language", CommandLineArgument.Quote(trackOptions.Language));
 
         if (trackOptions.Name is not null)
-            AddSet("name", $"\"{trackOptions.Name}\"");
+            AddSet("name", CommandLineArgument.Quote(trackOptions.Name));
 
         if (trackOptions.IsDefault.HasValue)
             AddSet("flag-default", trackOptions.IsDefault.Value ? "1" : "0");

@@ -1,4 +1,5 @@
 using MatroskaBatchFlow.Core.Builders.MkvPropeditArguments.TrackOptions;
+using MatroskaBatchFlow.Core.Utilities;
 
 namespace MatroskaBatchFlow.Core.Builders.MkvPropeditArguments;
 
@@ -71,7 +72,7 @@ public class MkvPropeditArgumentsBuilder : IMkvPropeditArgumentsBuilder
 
         var args = new List<string>
         {
-            $"\"{_inputFile}\""
+            CommandLineArgument.Quote(_inputFile)
         };
 
         // Add the segment title if specified.
@@ -80,7 +81,7 @@ public class MkvPropeditArgumentsBuilder : IMkvPropeditArgumentsBuilder
             args.Add($"--edit");
             args.Add("info");
             args.Add($"--set");
-            args.Add($"title=\"{_title}\"");
+            args.Add($"title={CommandLineArgument.Quote(_title)}");
         }
 
         if (_addTrackStatisticsTags)
