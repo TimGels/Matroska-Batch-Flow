@@ -1,3 +1,5 @@
+using System.Globalization;
+using MatroskaBatchFlow.Core.Models;
 using MatroskaBatchFlow.Core.Models.AppSettings;
 using MatroskaBatchFlow.Core.Services;
 using Microsoft.Extensions.Logging;
@@ -11,19 +13,17 @@ namespace MatroskaBatchFlow.Uno.UnitTests.Services;
 /// </summary>
 public class LanguageListTests
 {
-    [Theory]
-    [InlineData("sk", "Slovak")]
-    [InlineData("sl", "Slovenian")]
-    [InlineData("et", "Estonian")]
-    [InlineData("lv", "Latvian")]
-    [InlineData("lt", "Lithuanian")]
-    [InlineData("nb", "Norwegian Bokmål")]
-    [InlineData("fil", "Filipino")]
-    public void Resolve_KnowsLanguageFromShippedList(string code, string expectedName)
+    [Fact]
+    public void ShippedList_HasEveryTwoLetterLanguageThatDotNetKnows()
     {
         var options = Options.Create(new LanguageOptions { FilePath = Path.Combine("Resources", "languages.json") });
         var provider = new LanguageProvider(options, Substitute.For<ILogger<LanguageProvider>>());
+        var languages = CultureInfo.GetCultures(CultureTypes.NeutralCultures).Where(culture => culture.Name.Length == 2).ToList();
 
-        Assert.Equal(expectedName, provider.Resolve(code).Name);
+        // The app doesn't report a missing language. It only shows its tracks as "Undetermined".
+        var missing = languages.Where(culture => provider.Resolve(culture.Name) == MatroskaLanguageOption.Undetermined);
+
+        Assert.NotEmpty(languages);
+        Assert.Empty(missing.Select(culture => culture.EnglishName));
     }
 }
