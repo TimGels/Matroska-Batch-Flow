@@ -1,3 +1,5 @@
+using System.Text;
+using MatroskaBatchFlow.Core.Enums;
 using MatroskaBatchFlow.Core.Models.AppSettings;
 using MatroskaBatchFlow.Core.Services;
 using Microsoft.Extensions.Logging;
@@ -135,6 +137,37 @@ public class FileScannerTests
         // Assert
         Assert.Single(scanner.GetScannedFiles());
         Assert.Equal(file2, scanner.GetScannedFiles().First().Path);
+    }
+
+    [Theory(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
+    [InlineData("Tab\there", "COMMENT")] // MediaInfo writes text that contains a tab as Base64.
+    [InlineData("Title", "CHAPTERS")]
+    public async Task ScanAsync_ReadsFile_WithUnusualTitleOrTag(string title, string tagName)
+    {
+        // Arrange
+        var file = CreateMatroskaFile("unusual.mkv", title, tagName);
+
+        // Act
+        var scannedFile = Assert.Single(await CreateScanner().ScanAsync([new FileInfo(file)]));
+
+        // Assert
+        Assert.True(scannedFile.IsSupported);
+        Assert.Equal(title, scannedFile.Result.Media.Track.Single(track => track.Type == TrackType.General).Title);
+    }
+
+    [Fact(Skip = NoBundledMediaInfo, SkipUnless = nameof(IsWindowsOrLinux))]
+    public async Task ScanAsync_KeepsOtherFiles_WhenOneScanResultIsUnreadable()
+    {
+        // Arrange
+        // A tag with the name of a numeric field puts text where the scan result needs a number.
+        var unreadable = CreateMatroskaFile("unreadable.mkv", "Title", "StreamKindID");
+        var readable = CreateMatroskaFile("readable.mkv", "Title", "COMMENT");
+
+        // Act
+        var result = await CreateScanner().ScanAsync([new FileInfo(unreadable), new FileInfo(readable)]);
+
+        // Assert
+        Assert.Equal([(unreadable, false), (readable, true)], result.Select(file => (file.Path, file.IsSupported)));
     }
 
     [Fact]
@@ -330,6 +363,25 @@ public class FileScannerTests
         var filePath = Path.Combine(_testDirectory, filename);
         File.WriteAllText(filePath, "dummy mkv content");
         return filePath;
+    }
+
+    /// <summary>
+    /// Writes a Matroska file with only a title and one tag, which is enough for MediaInfo to scan it.
+    /// </summary>
+    private string CreateMatroskaFile(string filename, string title, string tagName)
+    {
+        byte[] header = Element([0x1A, 0x45, 0xDF, 0xA3], Element([0x42, 0x82], "matroska"u8.ToArray()));
+        byte[] info = Element([0x15, 0x49, 0xA9, 0x66], Element([0x7B, 0xA9], Encoding.UTF8.GetBytes(title)));
+        byte[] tag = [.. Element([0x45, 0xA3], Encoding.UTF8.GetBytes(tagName)), .. Element([0x44, 0x87], "text"u8.ToArray())];
+        byte[] targets = Element([0x63, 0xC0], []);
+        byte[] tags = Element([0x12, 0x54, 0xC3, 0x67], Element([0x73, 0x73], [.. targets, .. Element([0x67, 0xC8], tag)]));
+
+        var filePath = Path.Combine(_testDirectory, filename);
+        File.WriteAllBytes(filePath, [.. header, .. Element([0x18, 0x53, 0x80, 0x67], [.. info, .. tags])]);
+        return filePath;
+
+        // Every element here is shorter than 127 bytes, so its size fits in one byte with the highest bit set.
+        static byte[] Element(byte[] id, byte[] content) => [.. id, (byte)(0x80 | content.Length), .. content];
     }
 
     private string CreateHiddenTestMkvFile()

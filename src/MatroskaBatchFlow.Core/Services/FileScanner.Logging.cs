@@ -18,4 +18,7 @@ public partial class FileScanner
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Found {FileCount} file(s) matching filter criteria")]
     private partial void LogFilesFound(int fileCount);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the scan result of {FilePath}. The file is treated as unsupported")]
+    private partial void LogScanResultUnreadable(Exception ex, string filePath);
 }

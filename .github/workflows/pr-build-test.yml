@@ -187,7 +187,7 @@ jobs:
         # which the repository bundles only for Windows and Linux.
         include:
           - os: ubuntu-latest
-            core-tests: 25
+            core-tests: 28
           - os: macos-latest
             core-tests: 13
     runs-on: ${{ matrix.os }}
