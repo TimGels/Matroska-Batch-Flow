@@ -16,11 +16,10 @@
   - Unsafe blocks (Core project only)
 
 ### UI Framework
-- **Primary Framework:** Uno Platform SDK 6.5.0-dev.100
+- **Primary Framework:** Uno Platform 7 (`Uno.Sdk` version in `global.json`)
 - **UI Paradigm:** WinUI 3
-- **Rendering:** Skia renderer for cross-platform support
+- **Rendering:** WinUI on the WinAppSDK target, Skia on the Uno targets (always, no Uno Feature needed)
 - **Uno Features Used:**
-  - Lottie (animations)
   - MediaElement (media playback)
   - Hosting (dependency injection)
   - Toolkit (UI controls)
@@ -30,13 +29,13 @@
   - Serialization (JSON)
   - Localization (multi-language support)
   - ThemeService (theme management)
-  - SkiaRenderer (cross-platform rendering)
 
 ## Key Dependencies
 
 ### UI Components
-- CommunityToolkit.WinUI.Controls.Primitives
-- CommunityToolkit.WinUI.Controls.SettingsControls
+- CommunityToolkit.WinUI.Controls.Primitives and .SettingsControls (WinAppSDK target)
+- CommunityToolkit.Uno.Controls.Primitives and .SettingsControls (`net10.0-desktop` and `net10.0`)
+- Both sets use the `CommunityToolkit.WinUI.Controls` namespace
 
 ### Configuration & Options
 - Microsoft.Extensions.Configuration

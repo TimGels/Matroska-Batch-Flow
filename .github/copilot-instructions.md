@@ -225,6 +225,8 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 - All package versions managed centrally in `Directory.Packages.props`
 - `<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>` in `Directory.Build.props`
 - Uno SDK version specified in `global.json` (see that file for the current `"Uno.Sdk"` version)
+- CommunityToolkit controls come from different packages per target: `CommunityToolkit.WinUI.Controls.*` for `net10.0-windows10.0.19041`, `CommunityToolkit.Uno.Controls.*` for `net10.0-desktop` and `net10.0` (including the test projects). The XAML namespace is `CommunityToolkit.WinUI.Controls` for both
+- An `Uno.Sdk` update can raise the `Microsoft.Extensions.*` versions it needs. Raise the pins in `Directory.Packages.props` to match, otherwise restore fails with NU1605
 
 ### Target Frameworks
 - **WinAppSDK target**: `net10.0-windows10.0.19041` (Primary, fully supported)
@@ -239,6 +241,8 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 
 ### Platform-Specific Code
 - Use `#if WINDOWS10_0_19041_0_OR_GREATER` for WinAppSDK-specific code
+- Use `#if __DESKTOP__` for code that needs `Platforms/Desktop`. `__UNO_SKIA__` is also defined for the plain `net10.0` target the test projects use
+- In XAML, use `win:` for WinAppSDK only and `not_win:` (`xmlns:not_win="http://uno.ui/not_win"`, listed in `mc:Ignorable`) for the Uno targets. Uno 7 removed `skia:` and `not_skia:`; it ignores `skia:` content on every target and reports only warning UXAML0007
 - Platform-specific implementations go in `Platforms/` folders
 - Keep platform-specific code isolated; prefer abstractions in Core library
 
@@ -309,6 +313,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 - **Missing packages**: Run `dotnet restore` from solution root
 - **Wrong target framework**: Ensure `-f net10.0-windows10.0.19041` is specified
 - **Uno SDK version mismatch**: Check `global.json` for correct SDK version
+- **UNOB0029 for a helper executable**: An executable that only references the Uno project, such as `tests/MatroskaBatchFlow.HistoryPeer`, needs `UnoDisableUNOB0029Validation=true`. Test projects are exempt
 - **WinAppSDK issues**: Ensure Windows 11 SDK is installed
 - **Single-file exe crashes with `ClassFactory cannot supply requested class` at `Application.Start`**: The embedded app manifest lacks WinAppSDK's `loadFrom='%MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY%...'` DLL redirection, which is only generated when `PublishSingleFile=true`. WinAppSDK does not regenerate the manifest when that property changes, so the `InvalidateWindowsAppSDKManifestOnRedirectChange` target in the Uno csproj deletes it when the mode changes. Keep that target while publishing single-file
 - **MSB3073 `XamlCompiler.exe exited with code 1` without any message (WinAppSDK target)**: The incremental XAML compiler state in `obj` is stale, for example after renaming a XAML control or when IDE design-time builds ran at the same time. Run `dotnet build-server shutdown`, delete `src/MatroskaBatchFlow.Uno/obj/Debug/net10.0-windows10.0.19041` and the matching `bin` folder, then build again
@@ -319,6 +324,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 - **Languages not loading**: Verify `Resources/languages.json` exists and is valid JSON
 - **File scanning fails**: Check file permissions and ensure MediaInfo.dll is in Binaries folder
 - **Skia Win32 file drops stall on drag-enter**: The Windows Skia host wraps Uno's OLE drop target and hides `FileGroupDescriptorW`/`FileContents` when `CF_HDROP` paths are available. If installation fails, check the application log for `Failed to install the Skia Win32 drag-and-drop workaround.` Linux and macOS continue using Uno's native drop targets; virtual-file drops without `CF_HDROP` retain Uno's original behavior.
+- **Blank Skia window, or Uno tests failing with `Failed to load 'icuuc77'`**: Uno generates an ICU initializer into every executable target. The Uno csproj skips it only for the plain `net10.0` target, which has no ICU libraries. Keep both `SkipIcuDataInitializerGenerator` and its `CompilerVisibleProperty` conditional: the generator also skips when the value is empty, and without the initializer the desktop window stays blank with no error in the app log
 
 ### Testing Issues
 - **Tests fail to discover**: Ensure xUnit v3 test adapter is installed

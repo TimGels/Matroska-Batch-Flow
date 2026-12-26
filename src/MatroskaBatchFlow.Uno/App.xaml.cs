@@ -4,7 +4,7 @@ using MatroskaBatchFlow.Core.Models.AppSettings;
 using MatroskaBatchFlow.Uno.Contracts.Services;
 using MatroskaBatchFlow.Uno.Extensions;
 using MatroskaBatchFlow.Uno.Messages;
-#if __UNO_SKIA__
+#if __DESKTOP__
 using MatroskaBatchFlow.Uno.Platforms.Desktop;
 #endif
 using MatroskaBatchFlow.Uno.Services;
@@ -193,7 +193,7 @@ public partial class App : Application
             ExtendsContentIntoTitleBar = false,
         };
 
-#if __UNO_SKIA__
+#if __DESKTOP__
         if (OperatingSystem.IsWindows())
         {
             var installationAttempted = false;

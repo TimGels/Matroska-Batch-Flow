@@ -8,13 +8,13 @@
       xmlns:utu="using:Uno.Toolkit.UI"
       xmlns:dialogs="using:MatroskaBatchFlow.Uno.Presentation.Dialogs"
       xmlns:helpers="using:MatroskaBatchFlow.Uno.Helpers"
-      xmlns:skia="http://uno.ui/skia"
+      xmlns:not_win="http://uno.ui/not_win"
       xmlns:win="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
       xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-      mc:Ignorable="d skia"
+      mc:Ignorable="d not_win"
       NavigationCacheMode="Required"
-      skia:Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+      not_win:Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
 
     <Page.Resources>
         <DataTemplate x:Key="AdvisoryTemplate" x:DataType="models:AdvisoryWarning">
@@ -170,12 +170,12 @@
         </NavigationView>
 
         <!--Mimic the navigation view's content separator for Skia renderer-->
-        <skia:Grid Grid.Row="1">
+        <not_win:Grid Grid.Row="1">
             <Border Background="{ThemeResource NavigationViewDefaultPaneBackground}" />
             <Border BorderThickness="0,1,0,0"
                     BorderBrush="{ThemeResource NavigationViewContentGridBorderBrush}"
                     HorizontalAlignment="Stretch" />
-        </skia:Grid>
+        </not_win:Grid>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
