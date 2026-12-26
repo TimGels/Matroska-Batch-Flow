@@ -27,8 +27,9 @@
         </Style>
     </Page.Resources>
 
-    <ScrollView>
-        <Grid>
+    <!--Cancels the frame padding set in MainPage so the scroll bar sits at the window edge, then restores it inside the scroll area-->
+    <ScrollView Margin="-36">
+        <Grid Padding="36">
             <StackPanel HorizontalAlignment="Stretch"
                 Spacing="4">
                 <TextBlock x:Uid="SettingsPageTitle"
