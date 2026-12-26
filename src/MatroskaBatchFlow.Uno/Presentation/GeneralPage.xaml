@@ -38,7 +38,8 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <ToggleSwitch Grid.Column="0"
+            <ToggleSwitch x:Uid="GeneralTitleToggle"
+                          Grid.Column="0"
                           IsOn="{x:Bind ViewModel.ShouldModifyTitle, Mode=TwoWay}"
                           OffContent=""
                           OnContent=""
@@ -48,7 +49,8 @@
                        Margin="0,0,20,0"
                        Text="Title: "
                        VerticalAlignment="Center" />
-            <TextBox Grid.Column="2"
+            <TextBox x:Uid="GeneralTitleBox"
+                     Grid.Column="2"
                      VerticalAlignment="Center"
                      ToolTipService.ToolTip="The title of the media file."
                      Text="{x:Bind ViewModel.Title, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

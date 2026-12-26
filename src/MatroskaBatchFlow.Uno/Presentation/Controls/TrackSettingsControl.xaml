@@ -38,7 +38,8 @@
             </Grid.ColumnDefinitions>
 
             <!--Default track-->
-            <ToggleSwitch Grid.Column="0"
+            <ToggleSwitch x:Uid="TrackDefaultFlagToggle"
+                          Grid.Column="0"
                           Grid.Row="1"
                           IsOn="{x:Bind ShouldModifyDefaultFlag, Mode=TwoWay}"
                           OffContent=""
@@ -53,20 +54,23 @@
             <StackPanel Grid.Column="2"
                         Grid.Row="1"
                         VerticalAlignment="Center">
-                <ContentControl IsEnabled="{x:Bind ShouldModifyDefaultFlag, Mode=OneWay}">
+                <ContentControl IsEnabled="{x:Bind ShouldModifyDefaultFlag, Mode=OneWay}"
+                                IsTabStop="False">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <RadioButton Content="Yes"
+                        <RadioButton x:Uid="TrackDefaultFlagYes"
+                                     Content="Yes"
                                      Grid.Column="0"
                                      ToolTipService.ToolTip="Sets the 'default track' flag."
                                      IsChecked="{x:Bind IsDefaultTrack, Mode=TwoWay}"
                                      MinWidth="0"
                                      Margin="0,0,20,0" />
-                        <RadioButton Content="No"
+                        <RadioButton x:Uid="TrackDefaultFlagNo"
+                                     Content="No"
                                      Grid.Column="1"
                                      ToolTipService.ToolTip="Removes the 'default track' flag."
                                      IsChecked="{x:Bind IsDefaultTrack, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}"
@@ -90,7 +94,8 @@
             </Button>
 
             <!--Forced track-->
-            <ToggleSwitch Grid.Column="0"
+            <ToggleSwitch x:Uid="TrackForcedFlagToggle"
+                          Grid.Column="0"
                           Grid.Row="2"
                           IsOn="{x:Bind ShouldModifyForcedFlag, Mode=TwoWay}"
                           OffContent=""
@@ -105,20 +110,23 @@
             <StackPanel Grid.Column="2"
                         Grid.Row="2"
                         VerticalAlignment="Center">
-                <ContentControl IsEnabled="{x:Bind ShouldModifyForcedFlag, Mode=OneWay}">
+                <ContentControl IsEnabled="{x:Bind ShouldModifyForcedFlag, Mode=OneWay}"
+                                IsTabStop="False">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <RadioButton Content="Yes"
+                        <RadioButton x:Uid="TrackForcedFlagYes"
+                                     Content="Yes"
                                      Grid.Column="0"
                                      ToolTipService.ToolTip="Sets the 'forced' flag."
                                      IsChecked="{x:Bind IsForcedTrack, Mode=TwoWay}"
                                      MinWidth="0"
                                      Margin="0,0,20,0" />
-                        <RadioButton Content="No"
+                        <RadioButton x:Uid="TrackForcedFlagNo"
+                                     Content="No"
                                      Grid.Column="1"
                                      ToolTipService.ToolTip="Removes the 'forced' flag."
                                      IsChecked="{x:Bind IsForcedTrack, Mode=TwoWay, Converter={StaticResource InverseBoolConverter}}"
@@ -142,7 +150,8 @@
             </Button>
 
             <!--Track name-->
-            <ToggleSwitch Grid.Column="0"
+            <ToggleSwitch x:Uid="TrackNameToggle"
+                          Grid.Column="0"
                           Grid.Row="3"
                           IsOn="{x:Bind ShouldModifyName, Mode=TwoWay}"
                           OffContent=""
@@ -153,7 +162,8 @@
                        Grid.Row="3"
                        Text="Name: "
                        VerticalAlignment="Center" />
-            <TextBox Grid.Column="2"
+            <TextBox x:Uid="TrackNameBox"
+                     Grid.Column="2"
                      Grid.Row="3"
                      Grid.ColumnSpan="2"
                      ToolTipService.ToolTip="The name of this track."
@@ -177,7 +187,8 @@
             </Button>
 
             <!--Track Language-->
-            <ToggleSwitch Grid.Column="0"
+            <ToggleSwitch x:Uid="TrackLanguageToggle"
+                          Grid.Column="0"
                           Grid.Row="4"
                           IsOn="{x:Bind ShouldModifyLanguage, Mode=TwoWay}"
                           OffContent=""
@@ -189,7 +200,8 @@
                        Margin="0,0,20,0"
                        Text="Language: "
                        VerticalAlignment="Center" />
-            <ComboBox Grid.Column="2"
+            <ComboBox x:Uid="TrackLanguageSelector"
+                      Grid.Column="2"
                       Grid.ColumnSpan="2"
                       Grid.Row="4"
                       ToolTipService.ToolTip="The language of this track."
