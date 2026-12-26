@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "languages": [
     {
       "name": "Undetermined",
@@ -218,6 +218,14 @@
       "iso639_3": "tgl"
     },
     {
+      "name": "Filipino",
+      "bcp47": "fil",
+      "iso639_1": null,
+      "iso639_2_b": "fil",
+      "iso639_2_t": "fil",
+      "iso639_3": "fil"
+    },
+    {
       "name": "Urdu",
       "bcp47": "ur",
       "iso639_1": "ur",
@@ -362,6 +370,14 @@
       "iso639_3": "ces"
     },
     {
+      "name": "Slovak",
+      "bcp47": "sk",
+      "iso639_1": "sk",
+      "iso639_2_b": "slo",
+      "iso639_2_t": "slk",
+      "iso639_3": "slk"
+    },
+    {
       "name": "Greek",
       "bcp47": "el",
       "iso639_1": "el",
@@ -402,12 +418,52 @@
       "iso639_3": "fin"
     },
     {
+      "name": "Estonian",
+      "bcp47": "et",
+      "iso639_1": "et",
+      "iso639_2_b": "est",
+      "iso639_2_t": "est",
+      "iso639_3": "est"
+    },
+    {
+      "name": "Latvian",
+      "bcp47": "lv",
+      "iso639_1": "lv",
+      "iso639_2_b": "lav",
+      "iso639_2_t": "lav",
+      "iso639_3": "lav"
+    },
+    {
+      "name": "Lithuanian",
+      "bcp47": "lt",
+      "iso639_1": "lt",
+      "iso639_2_b": "lit",
+      "iso639_2_t": "lit",
+      "iso639_3": "lit"
+    },
+    {
       "name": "Norwegian",
       "bcp47": "no",
       "iso639_1": "no",
       "iso639_2_b": "nor",
       "iso639_2_t": "nor",
       "iso639_3": "nor"
+    },
+    {
+      "name": "Norwegian Bokmål",
+      "bcp47": "nb",
+      "iso639_1": "nb",
+      "iso639_2_b": "nob",
+      "iso639_2_t": "nob",
+      "iso639_3": "nob"
+    },
+    {
+      "name": "Norwegian Nynorsk",
+      "bcp47": "nn",
+      "iso639_1": "nn",
+      "iso639_2_b": "nno",
+      "iso639_2_t": "nno",
+      "iso639_3": "nno"
     },
     {
       "name": "Hebrew",
@@ -690,6 +746,14 @@
       "iso639_3": "hrv"
     },
     {
+      "name": "Slovenian",
+      "bcp47": "sl",
+      "iso639_1": "sl",
+      "iso639_2_b": "slv",
+      "iso639_2_t": "slv",
+      "iso639_3": "slv"
+    },
+    {
       "name": "Bosnian",
       "bcp47": "bs",
       "iso639_1": "bs",
@@ -824,6 +888,678 @@
       "iso639_2_b": "che",
       "iso639_2_t": "che",
       "iso639_3": "che"
+    },
+    {
+      "name": "Abkhazian",
+      "bcp47": "ab",
+      "iso639_1": "ab",
+      "iso639_2_b": "abk",
+      "iso639_2_t": "abk",
+      "iso639_3": "abk"
+    },
+    {
+      "name": "Afar",
+      "bcp47": "aa",
+      "iso639_1": "aa",
+      "iso639_2_b": "aar",
+      "iso639_2_t": "aar",
+      "iso639_3": "aar"
+    },
+    {
+      "name": "Akan",
+      "bcp47": "ak",
+      "iso639_1": "ak",
+      "iso639_2_b": "aka",
+      "iso639_2_t": "aka",
+      "iso639_3": "aka"
+    },
+    {
+      "name": "Aragonese",
+      "bcp47": "an",
+      "iso639_1": "an",
+      "iso639_2_b": "arg",
+      "iso639_2_t": "arg",
+      "iso639_3": "arg"
+    },
+    {
+      "name": "Avaric",
+      "bcp47": "av",
+      "iso639_1": "av",
+      "iso639_2_b": "ava",
+      "iso639_2_t": "ava",
+      "iso639_3": "ava"
+    },
+    {
+      "name": "Avestan",
+      "bcp47": "ae",
+      "iso639_1": "ae",
+      "iso639_2_b": "ave",
+      "iso639_2_t": "ave",
+      "iso639_3": "ave"
+    },
+    {
+      "name": "Aymara",
+      "bcp47": "ay",
+      "iso639_1": "ay",
+      "iso639_2_b": "aym",
+      "iso639_2_t": "aym",
+      "iso639_3": "aym"
+    },
+    {
+      "name": "Bambara",
+      "bcp47": "bm",
+      "iso639_1": "bm",
+      "iso639_2_b": "bam",
+      "iso639_2_t": "bam",
+      "iso639_3": "bam"
+    },
+    {
+      "name": "Bashkir",
+      "bcp47": "ba",
+      "iso639_1": "ba",
+      "iso639_2_b": "bak",
+      "iso639_2_t": "bak",
+      "iso639_3": "bak"
+    },
+    {
+      "name": "Bislama",
+      "bcp47": "bi",
+      "iso639_1": "bi",
+      "iso639_2_b": "bis",
+      "iso639_2_t": "bis",
+      "iso639_3": "bis"
+    },
+    {
+      "name": "Chamorro",
+      "bcp47": "ch",
+      "iso639_1": "ch",
+      "iso639_2_b": "cha",
+      "iso639_2_t": "cha",
+      "iso639_3": "cha"
+    },
+    {
+      "name": "Chichewa (Nyanja)",
+      "bcp47": "ny",
+      "iso639_1": "ny",
+      "iso639_2_b": "nya",
+      "iso639_2_t": "nya",
+      "iso639_3": "nya"
+    },
+    {
+      "name": "Church Slavic",
+      "bcp47": "cu",
+      "iso639_1": "cu",
+      "iso639_2_b": "chu",
+      "iso639_2_t": "chu",
+      "iso639_3": "chu"
+    },
+    {
+      "name": "Chuvash",
+      "bcp47": "cv",
+      "iso639_1": "cv",
+      "iso639_2_b": "chv",
+      "iso639_2_t": "chv",
+      "iso639_3": "chv"
+    },
+    {
+      "name": "Cornish",
+      "bcp47": "kw",
+      "iso639_1": "kw",
+      "iso639_2_b": "cor",
+      "iso639_2_t": "cor",
+      "iso639_3": "cor"
+    },
+    {
+      "name": "Corsican",
+      "bcp47": "co",
+      "iso639_1": "co",
+      "iso639_2_b": "cos",
+      "iso639_2_t": "cos",
+      "iso639_3": "cos"
+    },
+    {
+      "name": "Cree",
+      "bcp47": "cr",
+      "iso639_1": "cr",
+      "iso639_2_b": "cre",
+      "iso639_2_t": "cre",
+      "iso639_3": "cre"
+    },
+    {
+      "name": "Dhivehi",
+      "bcp47": "dv",
+      "iso639_1": "dv",
+      "iso639_2_b": "div",
+      "iso639_2_t": "div",
+      "iso639_3": "div"
+    },
+    {
+      "name": "Dzongkha",
+      "bcp47": "dz",
+      "iso639_1": "dz",
+      "iso639_2_b": "dzo",
+      "iso639_2_t": "dzo",
+      "iso639_3": "dzo"
+    },
+    {
+      "name": "Esperanto",
+      "bcp47": "eo",
+      "iso639_1": "eo",
+      "iso639_2_b": "epo",
+      "iso639_2_t": "epo",
+      "iso639_3": "epo"
+    },
+    {
+      "name": "Ewe",
+      "bcp47": "ee",
+      "iso639_1": "ee",
+      "iso639_2_b": "ewe",
+      "iso639_2_t": "ewe",
+      "iso639_3": "ewe"
+    },
+    {
+      "name": "Faroese",
+      "bcp47": "fo",
+      "iso639_1": "fo",
+      "iso639_2_b": "fao",
+      "iso639_2_t": "fao",
+      "iso639_3": "fao"
+    },
+    {
+      "name": "Fijian",
+      "bcp47": "fj",
+      "iso639_1": "fj",
+      "iso639_2_b": "fij",
+      "iso639_2_t": "fij",
+      "iso639_3": "fij"
+    },
+    {
+      "name": "Fulah",
+      "bcp47": "ff",
+      "iso639_1": "ff",
+      "iso639_2_b": "ful",
+      "iso639_2_t": "ful",
+      "iso639_3": "ful"
+    },
+    {
+      "name": "Ganda",
+      "bcp47": "lg",
+      "iso639_1": "lg",
+      "iso639_2_b": "lug",
+      "iso639_2_t": "lug",
+      "iso639_3": "lug"
+    },
+    {
+      "name": "Greenlandic (Kalaallisut)",
+      "bcp47": "kl",
+      "iso639_1": "kl",
+      "iso639_2_b": "kal",
+      "iso639_2_t": "kal",
+      "iso639_3": "kal"
+    },
+    {
+      "name": "Guarani",
+      "bcp47": "gn",
+      "iso639_1": "gn",
+      "iso639_2_b": "grn",
+      "iso639_2_t": "grn",
+      "iso639_3": "grn"
+    },
+    {
+      "name": "Herero",
+      "bcp47": "hz",
+      "iso639_1": "hz",
+      "iso639_2_b": "her",
+      "iso639_2_t": "her",
+      "iso639_3": "her"
+    },
+    {
+      "name": "Hiri Motu",
+      "bcp47": "ho",
+      "iso639_1": "ho",
+      "iso639_2_b": "hmo",
+      "iso639_2_t": "hmo",
+      "iso639_3": "hmo"
+    },
+    {
+      "name": "Ido",
+      "bcp47": "io",
+      "iso639_1": "io",
+      "iso639_2_b": "ido",
+      "iso639_2_t": "ido",
+      "iso639_3": "ido"
+    },
+    {
+      "name": "Interlingua",
+      "bcp47": "ia",
+      "iso639_1": "ia",
+      "iso639_2_b": "ina",
+      "iso639_2_t": "ina",
+      "iso639_3": "ina"
+    },
+    {
+      "name": "Interlingue",
+      "bcp47": "ie",
+      "iso639_1": "ie",
+      "iso639_2_b": "ile",
+      "iso639_2_t": "ile",
+      "iso639_3": "ile"
+    },
+    {
+      "name": "Inuktitut",
+      "bcp47": "iu",
+      "iso639_1": "iu",
+      "iso639_2_b": "iku",
+      "iso639_2_t": "iku",
+      "iso639_3": "iku"
+    },
+    {
+      "name": "Inupiaq",
+      "bcp47": "ik",
+      "iso639_1": "ik",
+      "iso639_2_b": "ipk",
+      "iso639_2_t": "ipk",
+      "iso639_3": "ipk"
+    },
+    {
+      "name": "Kanuri",
+      "bcp47": "kr",
+      "iso639_1": "kr",
+      "iso639_2_b": "kau",
+      "iso639_2_t": "kau",
+      "iso639_3": "kau"
+    },
+    {
+      "name": "Kashmiri",
+      "bcp47": "ks",
+      "iso639_1": "ks",
+      "iso639_2_b": "kas",
+      "iso639_2_t": "kas",
+      "iso639_3": "kas"
+    },
+    {
+      "name": "Kikuyu",
+      "bcp47": "ki",
+      "iso639_1": "ki",
+      "iso639_2_b": "kik",
+      "iso639_2_t": "kik",
+      "iso639_3": "kik"
+    },
+    {
+      "name": "Kinyarwanda",
+      "bcp47": "rw",
+      "iso639_1": "rw",
+      "iso639_2_b": "kin",
+      "iso639_2_t": "kin",
+      "iso639_3": "kin"
+    },
+    {
+      "name": "Komi",
+      "bcp47": "kv",
+      "iso639_1": "kv",
+      "iso639_2_b": "kom",
+      "iso639_2_t": "kom",
+      "iso639_3": "kom"
+    },
+    {
+      "name": "Kongo",
+      "bcp47": "kg",
+      "iso639_1": "kg",
+      "iso639_2_b": "kon",
+      "iso639_2_t": "kon",
+      "iso639_3": "kon"
+    },
+    {
+      "name": "Kuanyama",
+      "bcp47": "kj",
+      "iso639_1": "kj",
+      "iso639_2_b": "kua",
+      "iso639_2_t": "kua",
+      "iso639_3": "kua"
+    },
+    {
+      "name": "Latin",
+      "bcp47": "la",
+      "iso639_1": "la",
+      "iso639_2_b": "lat",
+      "iso639_2_t": "lat",
+      "iso639_3": "lat"
+    },
+    {
+      "name": "Limburgish",
+      "bcp47": "li",
+      "iso639_1": "li",
+      "iso639_2_b": "lim",
+      "iso639_2_t": "lim",
+      "iso639_3": "lim"
+    },
+    {
+      "name": "Lingala",
+      "bcp47": "ln",
+      "iso639_1": "ln",
+      "iso639_2_b": "lin",
+      "iso639_2_t": "lin",
+      "iso639_3": "lin"
+    },
+    {
+      "name": "Luba-Katanga",
+      "bcp47": "lu",
+      "iso639_1": "lu",
+      "iso639_2_b": "lub",
+      "iso639_2_t": "lub",
+      "iso639_3": "lub"
+    },
+    {
+      "name": "Manx",
+      "bcp47": "gv",
+      "iso639_1": "gv",
+      "iso639_2_b": "glv",
+      "iso639_2_t": "glv",
+      "iso639_3": "glv"
+    },
+    {
+      "name": "Maori",
+      "bcp47": "mi",
+      "iso639_1": "mi",
+      "iso639_2_b": "mao",
+      "iso639_2_t": "mri",
+      "iso639_3": "mri"
+    },
+    {
+      "name": "Marshallese",
+      "bcp47": "mh",
+      "iso639_1": "mh",
+      "iso639_2_b": "mah",
+      "iso639_2_t": "mah",
+      "iso639_3": "mah"
+    },
+    {
+      "name": "Nauru",
+      "bcp47": "na",
+      "iso639_1": "na",
+      "iso639_2_b": "nau",
+      "iso639_2_t": "nau",
+      "iso639_3": "nau"
+    },
+    {
+      "name": "Navajo",
+      "bcp47": "nv",
+      "iso639_1": "nv",
+      "iso639_2_b": "nav",
+      "iso639_2_t": "nav",
+      "iso639_3": "nav"
+    },
+    {
+      "name": "Ndonga",
+      "bcp47": "ng",
+      "iso639_1": "ng",
+      "iso639_2_b": "ndo",
+      "iso639_2_t": "ndo",
+      "iso639_3": "ndo"
+    },
+    {
+      "name": "North Ndebele",
+      "bcp47": "nd",
+      "iso639_1": "nd",
+      "iso639_2_b": "nde",
+      "iso639_2_t": "nde",
+      "iso639_3": "nde"
+    },
+    {
+      "name": "Northern Sami",
+      "bcp47": "se",
+      "iso639_1": "se",
+      "iso639_2_b": "sme",
+      "iso639_2_t": "sme",
+      "iso639_3": "sme"
+    },
+    {
+      "name": "Occitan",
+      "bcp47": "oc",
+      "iso639_1": "oc",
+      "iso639_2_b": "oci",
+      "iso639_2_t": "oci",
+      "iso639_3": "oci"
+    },
+    {
+      "name": "Ojibwa",
+      "bcp47": "oj",
+      "iso639_1": "oj",
+      "iso639_2_b": "oji",
+      "iso639_2_t": "oji",
+      "iso639_3": "oji"
+    },
+    {
+      "name": "Ossetian",
+      "bcp47": "os",
+      "iso639_1": "os",
+      "iso639_2_b": "oss",
+      "iso639_2_t": "oss",
+      "iso639_3": "oss"
+    },
+    {
+      "name": "Pali",
+      "bcp47": "pi",
+      "iso639_1": "pi",
+      "iso639_2_b": "pli",
+      "iso639_2_t": "pli",
+      "iso639_3": "pli"
+    },
+    {
+      "name": "Quechua",
+      "bcp47": "qu",
+      "iso639_1": "qu",
+      "iso639_2_b": "que",
+      "iso639_2_t": "que",
+      "iso639_3": "que"
+    },
+    {
+      "name": "Romansh",
+      "bcp47": "rm",
+      "iso639_1": "rm",
+      "iso639_2_b": "roh",
+      "iso639_2_t": "roh",
+      "iso639_3": "roh"
+    },
+    {
+      "name": "Rundi",
+      "bcp47": "rn",
+      "iso639_1": "rn",
+      "iso639_2_b": "run",
+      "iso639_2_t": "run",
+      "iso639_3": "run"
+    },
+    {
+      "name": "Samoan",
+      "bcp47": "sm",
+      "iso639_1": "sm",
+      "iso639_2_b": "smo",
+      "iso639_2_t": "smo",
+      "iso639_3": "smo"
+    },
+    {
+      "name": "Sango",
+      "bcp47": "sg",
+      "iso639_1": "sg",
+      "iso639_2_b": "sag",
+      "iso639_2_t": "sag",
+      "iso639_3": "sag"
+    },
+    {
+      "name": "Sanskrit",
+      "bcp47": "sa",
+      "iso639_1": "sa",
+      "iso639_2_b": "san",
+      "iso639_2_t": "san",
+      "iso639_3": "san"
+    },
+    {
+      "name": "Sardinian",
+      "bcp47": "sc",
+      "iso639_1": "sc",
+      "iso639_2_b": "srd",
+      "iso639_2_t": "srd",
+      "iso639_3": "srd"
+    },
+    {
+      "name": "Sichuan Yi",
+      "bcp47": "ii",
+      "iso639_1": "ii",
+      "iso639_2_b": "iii",
+      "iso639_2_t": "iii",
+      "iso639_3": "iii"
+    },
+    {
+      "name": "Sindhi",
+      "bcp47": "sd",
+      "iso639_1": "sd",
+      "iso639_2_b": "snd",
+      "iso639_2_t": "snd",
+      "iso639_3": "snd"
+    },
+    {
+      "name": "Somali",
+      "bcp47": "so",
+      "iso639_1": "so",
+      "iso639_2_b": "som",
+      "iso639_2_t": "som",
+      "iso639_3": "som"
+    },
+    {
+      "name": "South Ndebele",
+      "bcp47": "nr",
+      "iso639_1": "nr",
+      "iso639_2_b": "nbl",
+      "iso639_2_t": "nbl",
+      "iso639_3": "nbl"
+    },
+    {
+      "name": "Southern Sotho",
+      "bcp47": "st",
+      "iso639_1": "st",
+      "iso639_2_b": "sot",
+      "iso639_2_t": "sot",
+      "iso639_3": "sot"
+    },
+    {
+      "name": "Swati",
+      "bcp47": "ss",
+      "iso639_1": "ss",
+      "iso639_2_b": "ssw",
+      "iso639_2_t": "ssw",
+      "iso639_3": "ssw"
+    },
+    {
+      "name": "Tahitian",
+      "bcp47": "ty",
+      "iso639_1": "ty",
+      "iso639_2_b": "tah",
+      "iso639_2_t": "tah",
+      "iso639_3": "tah"
+    },
+    {
+      "name": "Tajik",
+      "bcp47": "tg",
+      "iso639_1": "tg",
+      "iso639_2_b": "tgk",
+      "iso639_2_t": "tgk",
+      "iso639_3": "tgk"
+    },
+    {
+      "name": "Tigrinya",
+      "bcp47": "ti",
+      "iso639_1": "ti",
+      "iso639_2_b": "tir",
+      "iso639_2_t": "tir",
+      "iso639_3": "tir"
+    },
+    {
+      "name": "Tongan",
+      "bcp47": "to",
+      "iso639_1": "to",
+      "iso639_2_b": "ton",
+      "iso639_2_t": "ton",
+      "iso639_3": "ton"
+    },
+    {
+      "name": "Tsonga",
+      "bcp47": "ts",
+      "iso639_1": "ts",
+      "iso639_2_b": "tso",
+      "iso639_2_t": "tso",
+      "iso639_3": "tso"
+    },
+    {
+      "name": "Tswana",
+      "bcp47": "tn",
+      "iso639_1": "tn",
+      "iso639_2_b": "tsn",
+      "iso639_2_t": "tsn",
+      "iso639_3": "tsn"
+    },
+    {
+      "name": "Twi",
+      "bcp47": "tw",
+      "iso639_1": "tw",
+      "iso639_2_b": "twi",
+      "iso639_2_t": "twi",
+      "iso639_3": "twi"
+    },
+    {
+      "name": "Venda",
+      "bcp47": "ve",
+      "iso639_1": "ve",
+      "iso639_2_b": "ven",
+      "iso639_2_t": "ven",
+      "iso639_3": "ven"
+    },
+    {
+      "name": "Volapük",
+      "bcp47": "vo",
+      "iso639_1": "vo",
+      "iso639_2_b": "vol",
+      "iso639_2_t": "vol",
+      "iso639_3": "vol"
+    },
+    {
+      "name": "Walloon",
+      "bcp47": "wa",
+      "iso639_1": "wa",
+      "iso639_2_b": "wln",
+      "iso639_2_t": "wln",
+      "iso639_3": "wln"
+    },
+    {
+      "name": "Western Frisian",
+      "bcp47": "fy",
+      "iso639_1": "fy",
+      "iso639_2_b": "fry",
+      "iso639_2_t": "fry",
+      "iso639_3": "fry"
+    },
+    {
+      "name": "Wolof",
+      "bcp47": "wo",
+      "iso639_1": "wo",
+      "iso639_2_b": "wol",
+      "iso639_2_t": "wol",
+      "iso639_3": "wol"
+    },
+    {
+      "name": "Yiddish",
+      "bcp47": "yi",
+      "iso639_1": "yi",
+      "iso639_2_b": "yid",
+      "iso639_2_t": "yid",
+      "iso639_3": "yid"
+    },
+    {
+      "name": "Zhuang",
+      "bcp47": "za",
+      "iso639_1": "za",
+      "iso639_2_b": "zha",
+      "iso639_2_t": "zha",
+      "iso639_3": "zha"
     }
   ]
 }
