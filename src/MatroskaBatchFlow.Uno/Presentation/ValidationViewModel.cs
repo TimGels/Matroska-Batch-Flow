@@ -192,8 +192,9 @@ public sealed partial class ValidationViewModel : ObservableObject, INavigationA
     /// Resolves the saved file, topic and expanded values against the latest validation results.
     /// </summary>
     /// <remarks>
-    /// If the file no longer participates in a check, return to batch scope. If the topic disappeared,
-    /// select the first remaining topic without transferring expansion state from a different check.
+    /// If the file no longer participates in a check, return to batch scope. Keep the selected check when only its
+    /// severity changed. If the topic disappeared, select the first remaining topic without transferring expansion
+    /// state from a different check.
     /// </remarks>
     private void RestoreVisit()
     {
@@ -202,7 +203,9 @@ public sealed partial class ValidationViewModel : ObservableObject, INavigationA
             .Where(group => group.Files.Any(file => file.FilePath == path)).ToArray();
         _focusedPath = scoped.Count == 0 ? null : path;
         VisibleGroups = IsFileScoped ? scoped : FileChecks.Groups;
-        var match = VisibleGroups.FirstOrDefault(group => group.Topic == _visit.Check);
+        // One check can be reported with several severities, so an exact match goes first.
+        var match = VisibleGroups.FirstOrDefault(group => group.Topic == _visit.Check)
+            ?? VisibleGroups.FirstOrDefault(group => group.Topic.IsSameCheck(_visit.Check));
         SelectedCheck = match ?? VisibleGroups.FirstOrDefault();
         foreach (var row in ComparisonRows)
             row.IsExpanded = match is not null && _visit.ExpandedValues.Contains(row.RawValue);

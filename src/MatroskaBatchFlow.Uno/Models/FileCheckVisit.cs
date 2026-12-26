@@ -34,7 +34,15 @@ public sealed class FileCheckVisit(string? filePath = null)
 /// <param name="TrackPosition">One-based position for a track property; null for track counts or file diagnostics.</param>
 /// <param name="Diagnostic">The original message for <see cref="ValidationCheckKind.Other"/> so unrelated diagnostics are not merged.</param>
 public sealed record FileCheckKey(ValidationCheckKind Kind, ValidationSeverity Severity,
-    TrackType? TrackType, int? TrackPosition, string? Diagnostic);
+    TrackType? TrackType, int? TrackPosition, string? Diagnostic)
+{
+    /// <summary>
+    /// Checks whether both keys identify the same check, even when it is reported with a different severity.
+    /// </summary>
+    /// <param name="other">The key to compare with, or null.</param>
+    /// <returns><see langword="true"/> when the keys are equal apart from their severity.</returns>
+    public bool IsSameCheck(FileCheckKey? other) => other is not null && this == other with { Severity = Severity };
+}
 
 /// <summary>
 /// Opens a batch track editor from a validation check without narrowing the scope of edits.
