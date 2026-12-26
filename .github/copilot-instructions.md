@@ -3,7 +3,7 @@
 > **Audience**: These instructions are for AI coding assistants, not for human developers.  
 > **Human developers**: See [README.md](../README.md) for setup and contribution guidelines.
 
-> **Last Updated**: 2026-12-25
+> **Last Updated**: 2026-12-26
 > **Next Review**: When architecture changes, new patterns are introduced, or build commands change
 > 
 > **Maintenance**: When making significant code changes, update this file and Serena memories to keep them in sync with the codebase.
@@ -338,7 +338,7 @@ Update and Reinstall are based on the unpackaged installer's per-user registrati
 
 - **No secrets in code**: Never commit API keys, passwords, or certificates to source control
 - **User data**: Information-level logs never include media file paths, titles or track names (mkvpropedit arguments can contain all three); log those at Debug level. Warnings and errors may include them for the affected file, because they are needed to diagnose the problem. No file content is logged
-- **External tools**: mkvpropedit is executed with controlled arguments; validate user input before passing to command line
+- **External tools**: mkvpropedit gets its arguments as a single string. Put every title, track name, language and path through `CommandLineArgument.Quote`, which escapes quotes and backslashes. Never add the quotes by hand or reject these characters: titles and track names can contain any text
 - **File operations**: All file modifications require explicit user action (no automatic writes on scan)
 
 ## Commit Message Standards
