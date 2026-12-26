@@ -31,6 +31,7 @@
     <ScrollView Margin="-36">
         <Grid Padding="36">
             <StackPanel HorizontalAlignment="Stretch"
+                MaxWidth="1064"
                 Spacing="4">
                 <TextBlock x:Uid="SettingsPageTitle"
                            FontSize="28" />
