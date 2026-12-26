@@ -25,7 +25,7 @@ public sealed partial class ValidationPage : Page
 
     private void OnCheckSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (e.AddedItems.FirstOrDefault() is not FileCheckGroup check || check.Topic == _displayedTopic)
+        if (e.AddedItems.FirstOrDefault() is not FileCheckGroup check || check.Topic.IsSameCheck(_displayedTopic))
             return;
 
         _displayedTopic = check.Topic;

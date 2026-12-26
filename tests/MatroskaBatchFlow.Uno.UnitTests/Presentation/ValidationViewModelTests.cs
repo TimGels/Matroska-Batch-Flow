@@ -68,6 +68,37 @@ public class ValidationViewModelTests
     }
 
     [Fact]
+    public void Revalidation_KeepsSelectedCheckWhenOnlyItsSeverityChanges()
+    {
+        _files.Add(new ScannedFileInfo(new MediaInfoResultBuilder().Build(), "second.mkv"));
+        FileValidationResult Check(ValidationCheckKind kind, ValidationSeverity severity) =>
+            new(severity, "second.mkv", "Difference")
+            {
+                CheckKind = kind,
+                Comparisons = [new(TrackType.Audio, 1, [new("first.mkv", "a"), new("second.mkv", "b")])]
+            };
+        void Revalidate(params FileValidationResult[] results)
+        {
+            _validation.CurrentResults.Returns(results);
+            _validation.StateChanged += Raise.Event<EventHandler>(this, EventArgs.Empty);
+        }
+        using var vm = CreateViewModel();
+        Revalidate(Check(ValidationCheckKind.DefaultFlag, ValidationSeverity.Error), Check(ValidationCheckKind.Language, ValidationSeverity.Error));
+        vm.SelectedCheck = vm.FileChecks.Groups.Single(check => check.Kind == ValidationCheckKind.Language);
+        vm.ComparisonRows[1].IsExpanded = true;
+
+        Revalidate(Check(ValidationCheckKind.DefaultFlag, ValidationSeverity.Error), Check(ValidationCheckKind.Language, ValidationSeverity.Warning));
+
+        Assert.Equal((ValidationCheckKind.Language, ValidationSeverity.Warning), (vm.SelectedCheck!.Kind, vm.SelectedCheck.Severity));
+        Assert.Equal([false, true], vm.ComparisonRows.Select(row => row.IsExpanded));
+
+        Revalidate(Check(ValidationCheckKind.DefaultFlag, ValidationSeverity.Error));
+
+        Assert.Equal(ValidationCheckKind.DefaultFlag, vm.SelectedCheck!.Kind);
+        Assert.DoesNotContain(vm.ComparisonRows, row => row.IsExpanded);
+    }
+
+    [Fact]
     public void OnNavigatedTo_FromFileIndicator_ShowsOnlyRelevantChecksUntilScopeCleared()
     {
         _validation.CurrentResults.Returns(new[]
