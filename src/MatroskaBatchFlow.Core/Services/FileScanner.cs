@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using MatroskaBatchFlow.Core.Converters.JsonConverters;
 using MatroskaBatchFlow.Core.Models;
 using MatroskaBatchFlow.Core.Models.AppSettings;
 using MatroskaBatchFlow.Core.Utilities;
@@ -18,6 +19,16 @@ namespace MatroskaBatchFlow.Core.Services;
 /// </param>
 public partial class FileScanner(IOptionsMonitor<ScanOptions> optionsMonitor, ILogger<FileScanner> logger) : IFileScanner
 {
+    /// <summary>
+    /// The options for reading MediaInfo's JSON output. They are shared because new options rebuild their type metadata.
+    /// </summary>
+    private static readonly JsonSerializerOptions _mediaInfoJsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+        Converters = { new MediaInfoTextJsonConverter() }
+    };
+
     /// <summary>
     /// The options used for scanning directories and filtering files.
     /// </summary>
@@ -96,21 +107,28 @@ public partial class FileScanner(IOptionsMonitor<ScanOptions> optionsMonitor, IL
     /// <summary>
     /// Parses the JSON MediaInfo summary into a <see cref="ScannedFileInfo"/> object.
     /// </summary>
-    /// <param name="json"></param>
-    /// <param name="filePath"></param>
+    /// <remarks>
+    /// An unreadable summary must not stop the scan of the other files. That file gets no scanned tracks, so it is
+    /// reported as unsupported.
+    /// </remarks>
+    /// <param name="json">The JSON output of MediaInfo.</param>
+    /// <param name="filePath">The path of the scanned file.</param>
     /// <returns><see cref="ScannedFileInfo"/></returns>
-    /// <exception cref="InvalidOperationException">Thrown when deserialization fails.</exception>
-    private static ScannedFileInfo ParseMediaInfoJson(string json, string filePath)
+    /// <exception cref="InvalidOperationException">Thrown when the JSON output has no result.</exception>
+    private ScannedFileInfo ParseMediaInfoJson(string json, string filePath)
     {
-        var options = new JsonSerializerOptions
+        try
         {
-            PropertyNameCaseInsensitive = true,
-            NumberHandling = JsonNumberHandling.AllowReadingFromString
-        };
-        var mediaInfoResult = JsonSerializer.Deserialize<MediaInfoResult>(json, options)
-            ?? throw new InvalidOperationException("Failed to deserialize MediaInfo JSON.");
+            var mediaInfoResult = JsonSerializer.Deserialize<MediaInfoResult>(json, _mediaInfoJsonOptions)
+                ?? throw new InvalidOperationException("Failed to deserialize MediaInfo JSON.");
 
-        return new ScannedFileInfo(mediaInfoResult, filePath);
+            return new ScannedFileInfo(mediaInfoResult, filePath);
+        }
+        catch (JsonException ex)
+        {
+            LogScanResultUnreadable(ex, filePath);
+            return new ScannedFileInfo(new MediaInfoResult(null!, null!), filePath);
+        }
     }
 
     /// <summary>
@@ -118,7 +136,7 @@ public partial class FileScanner(IOptionsMonitor<ScanOptions> optionsMonitor, IL
     /// </summary>
     /// <param name="files"> The collection of file paths to analyze.</param>
     /// <returns> A collection of <see cref="ScannedFileInfo"/>.</returns>
-    private static async Task<IEnumerable<ScannedFileInfo>> AnalyzeFilesWithMediaInfoAsync(
+    private async Task<IEnumerable<ScannedFileInfo>> AnalyzeFilesWithMediaInfoAsync(
         IReadOnlyList<string> files,
         IProgress<(int current, int total)>? progress = null)
     {

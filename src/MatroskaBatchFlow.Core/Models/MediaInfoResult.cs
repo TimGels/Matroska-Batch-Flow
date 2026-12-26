@@ -380,7 +380,7 @@ public sealed record MediaInfoResult(
             ExtraInfo Extra)
         {
             /// <summary>
-            /// Represents additional information about the track, such as compression settings, normalization, and chapters.
+            /// Represents additional information about the track, such as compression settings and normalization.
             /// </summary>
             public sealed record ExtraInfo(
                 /// <summary>
@@ -436,12 +436,7 @@ public sealed record MediaInfoResult(
                 /// <summary>
                 /// Indicates if the track has LFE (Low Frequency Effects).
                 /// </summary>
-                string Lfeon,
-
-                /// <summary>
-                /// A dictionary of chapters for the media, where the key is the chapter identifier and the value is the chapter name.
-                /// </summary>
-                Dictionary<string, string> Chapters);
+                string Lfeon);
         }
     }
 }

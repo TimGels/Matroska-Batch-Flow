@@ -233,7 +233,7 @@ public class TrackInfoBuilder
     private MediaInfoResult.MediaInfo.TrackInfo.ExtraInfo _extra =
         new(string.Empty, string.Empty, string.Empty, string.Empty,
             string.Empty, string.Empty, string.Empty, string.Empty,
-            string.Empty, string.Empty, string.Empty, []);
+            string.Empty, string.Empty, string.Empty);
 
     /// <summary>
     /// Sets the track type.
@@ -1037,7 +1037,6 @@ public class ExtraInfoBuilder
     private string _dsurmod = string.Empty;
     private string _acmod = string.Empty;
     private string _lfeon = string.Empty;
-    private Dictionary<string, string> _chapters = [];
 
     /// <summary>
     /// Sets the attachments.
@@ -1161,32 +1160,6 @@ public class ExtraInfoBuilder
     }
 
     /// <summary>
-    /// Sets the chapters.
-    /// </summary>
-    /// <param name="chapters">The chapters.</param>
-    /// <returns>The current builder instance for method chaining.</returns>
-    public ExtraInfoBuilder WithChapters(Dictionary<string, string> chapters)
-    {
-        _chapters = chapters ?? [];
-        return this;
-    }
-
-    /// <summary>
-    /// Adds a chapter.
-    /// </summary>
-    /// <param name="id">The chapter ID.</param>
-    /// <param name="name">The chapter name.</param>
-    /// <returns>The current builder instance for method chaining.</returns>
-    public ExtraInfoBuilder AddChapter(string id, string name)
-    {
-        if (id != null)
-        {
-            _chapters[id] = name;
-        }
-        return this;
-    }
-
-    /// <summary>
     /// Builds and returns an ExtraInfo object with the configured values.
     /// </summary>
     /// <returns>A new ExtraInfo instance.</returns>
@@ -1195,6 +1168,6 @@ public class ExtraInfoBuilder
         return new MediaInfoResult.MediaInfo.TrackInfo.ExtraInfo(
             _attachments, _distributedBy, _md5Unencoded, _bsid,
             _dialnorm, _dialnormString, _compr, _comprString,
-            _dsurmod, _acmod, _lfeon, _chapters);
+            _dsurmod, _acmod, _lfeon);
     }
 }
